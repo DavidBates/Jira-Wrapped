@@ -1,7 +1,9 @@
 node_modules/
 dist/
 dist-server/
+.wrangler/
 .env
 .env.local
+.dev.vars
 *.log
 .DS_Store

@@ -69,12 +69,17 @@ const WRAPPED_FIELDS = [
   'components',
 ];
 
-const DEV_EPHEMERAL_SECRET = crypto.randomUUID() + crypto.randomUUID();
+let devEphemeralSecret: string | null = null;
 
 function getSessionSecret(env: WorkerEnv, isHttps: boolean): string | null {
   const configured = env.SESSION_SECRET?.trim();
   if (configured && configured.length >= 16) return configured;
-  if (!isHttps) return DEV_EPHEMERAL_SECRET;
+  if (!isHttps) {
+    if (!devEphemeralSecret) {
+      devEphemeralSecret = crypto.randomUUID() + crypto.randomUUID();
+    }
+    return devEphemeralSecret;
+  }
   // In production HTTPS without explicit SESSION_SECRET, derive fallback if client secret exists,
   // otherwise require SESSION_SECRET.
   if (env.ATLASSIAN_CLIENT_SECRET?.trim()) {
