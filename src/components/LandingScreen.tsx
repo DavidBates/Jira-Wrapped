@@ -1,0 +1,510 @@
+import { useState, type FormEvent } from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  KeyRound,
+  LogOut,
+  Play,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import type { AppConfig, SessionState, TimeframeOption } from '../types/jira';
+
+interface LandingScreenProps {
+  config: AppConfig;
+  session: SessionState;
+  timeframe: TimeframeOption;
+  timeframeOptions: TimeframeOption[];
+  authError: string | null;
+  loadingState: { active: boolean; loadedCount: number; page: number } | null;
+  errorMessage: string | null;
+  onChangeTimeframe: (tf: TimeframeOption) => void;
+  onSelectSite: (siteId: string) => Promise<void>;
+  onTokenConnect: (input: { siteUrl: string; email: string; apiToken: string }) => Promise<void>;
+  onGenerateWrapped: () => Promise<void>;
+  onCancelFetch: () => void;
+  onLaunchDemo: () => void;
+  onOpenOAuthGuide: () => void;
+  onNavigateLegal: (kind: 'privacy' | 'terms') => void;
+  onLogout: () => Promise<void>;
+}
+
+const AUTH_ERROR_LABELS: Record<string, string> = {
+  oauth_not_configured:
+    'Atlassian OAuth credentials are not configured in .env yet. Follow the setup guide or use a Personal API Token below.',
+  invalid_state: 'OAuth verification failed or expired. Please try signing in again.',
+  token_exchange_failed:
+    'Atlassian rejected the token exchange. Verify ATLASSIAN_CLIENT_SECRET and Callback URL.',
+  no_jira_sites: 'No Jira Cloud sites were granted access during sign-in.',
+  access_denied: 'Atlassian authorization was canceled.',
+};
+
+export function LandingScreen({
+  config,
+  session,
+  timeframe,
+  timeframeOptions,
+  authError,
+  loadingState,
+  errorMessage,
+  onChangeTimeframe,
+  onSelectSite,
+  onTokenConnect,
+  onGenerateWrapped,
+  onCancelFetch,
+  onLaunchDemo,
+  onOpenOAuthGuide,
+  onNavigateLegal,
+  onLogout,
+}: LandingScreenProps) {
+  const [showTokenForm, setShowTokenForm] = useState(false);
+  const [siteUrl, setSiteUrl] = useState('modeacorp.atlassian.net');
+  const [email, setEmail] = useState('');
+  const [apiToken, setApiToken] = useState('');
+  const [submittingToken, setSubmittingToken] = useState(false);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [switchingSite, setSwitchingSite] = useState(false);
+
+  const handleTokenSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setTokenError(null);
+    setSubmittingToken(true);
+    try {
+      await onTokenConnect({ siteUrl, email, apiToken });
+      setApiToken('');
+    } catch (err) {
+      setTokenError(err instanceof Error ? err.message : 'Connection failed.');
+    } finally {
+      setSubmittingToken(false);
+    }
+  };
+
+  const handleSiteChange = async (siteId: string) => {
+    setSwitchingSite(true);
+    try {
+      await onSelectSite(siteId);
+    } finally {
+      setSwitchingSite(false);
+    }
+  };
+
+  const activeError =
+    errorMessage ||
+    (authError ? AUTH_ERROR_LABELS[authError] || `Authentication error: ${authError}` : null);
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-50">
+      {/* Decorative ambient glows */}
+      <div
+        aria-hidden="true"
+        className="orb-motion pointer-events-none fixed -top-36 -left-36 h-[32rem] w-[32rem] rounded-full bg-fuchsia-600/20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="orb-motion pointer-events-none fixed -right-32 -bottom-40 h-[34rem] w-[34rem] rounded-full bg-sky-500/20 blur-3xl"
+      />
+
+      <header className="relative z-10 mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-500 to-fuchsia-500 shadow-lg shadow-indigo-500/25">
+            <Sparkles className="h-5 w-5 text-white" aria-hidden="true" />
+          </div>
+          <div>
+            <span className="text-lg font-bold tracking-tight text-white">Jira Wrapped</span>
+            <p className="text-xs text-slate-400">Ephemeral Year-in-Review</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenOAuthGuide}
+          className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+        >
+          OAuth Setup Guide
+        </button>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-5xl px-6 pt-6 pb-20">
+        <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+          {/* Left Hero */}
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Zero ticket data stored &bull; Processed strictly in memory
+            </div>
+
+            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-6xl sm:leading-[1.05]">
+              Your year in{' '}
+              <span className="bg-gradient-to-r from-sky-400 via-fuchsia-400 to-amber-300 bg-clip-text text-transparent">
+                Jira
+              </span>
+              , wrapped.
+            </h1>
+
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              Connect your Atlassian account to uncover every ticket you touched over the past year—how many you
+              closed, your longest open slow-burn, most commented threads, peak shipping month, and Jira persona.
+            </p>
+
+            {/* Preview Highlights */}
+            <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+              {[
+                ['Tickets Closed & Velocity', 'Close rate, median turnaround, fastest fix'],
+                ['Longest Ticket Open', 'Spotlight on your oldest survivor on the board'],
+                ['Most Commented Thread', 'Discussion magnets & top collaborators'],
+                ['Shareable Summary Card', 'Export a PNG bento card or browse all tickets'],
+              ].map(([title, desc]) => (
+                <li
+                  key={title}
+                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm"
+                >
+                  <p className="text-sm font-semibold text-white">{title}</p>
+                  <p className="mt-1 text-xs text-slate-400">{desc}</p>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onLaunchDemo}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
+              >
+                <Play className="h-4 w-4 text-fuchsia-300" aria-hidden="true" />
+                Launch Interactive Demo
+              </button>
+              <span className="text-xs text-slate-400">
+                Explore all 8 slides immediately with sample data
+              </span>
+            </div>
+          </div>
+
+          {/* Right Auth / Generator Card */}
+          <section
+            aria-label="Connect Jira Account"
+            className="rounded-3xl border border-white/15 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-xl sm:p-7"
+          >
+            {activeError && (
+              <div
+                role="alert"
+                className="mb-5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
+              >
+                {activeError}
+              </div>
+            )}
+
+            {loadingState?.active ? (
+              <div className="py-6 text-center">
+                <p className="text-xs font-semibold tracking-widest text-sky-400 uppercase">
+                  Fetching From Jira Cloud
+                </p>
+                <h2 className="mt-2 text-2xl font-bold text-white">
+                  {loadingState.loadedCount} tickets loaded
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Scanning page {loadingState.page} in memory&hellip;
+                </p>
+
+                <div className="mt-6">
+                  <progress
+                    aria-label="Loading Jira tickets"
+                    className="h-2.5 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-slate-800 [&::-webkit-progress-value]:bg-gradient-to-r [&::-webkit-progress-value]:from-sky-400 [&::-webkit-progress-value]:to-fuchsia-500"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onCancelFetch}
+                  className="mt-6 rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : session.authenticated && session.user ? (
+              <div>
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {session.user.avatarUrl ? (
+                      <img
+                        src={session.user.avatarUrl}
+                        alt=""
+                        className="h-10 w-10 rounded-full border border-white/15 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-sm font-bold text-emerald-200">
+                        {session.user.displayName.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Connected ({session.mode === 'oauth' ? 'OAuth 2.0' : 'API Token'})
+                      </p>
+                      <p className="truncate text-sm font-bold text-white">{session.user.displayName}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    title="Sign out and wipe session"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sign out
+                  </button>
+                </div>
+
+                <div className="mt-5 space-y-4">
+                  {session.sites && session.sites.length > 0 && (
+                    <div>
+                      <label htmlFor="site-select" className="block text-xs font-semibold text-slate-300">
+                        Jira Cloud Site
+                      </label>
+                      <select
+                        id="site-select"
+                        disabled={switchingSite || session.sites.length === 1}
+                        value={session.selectedSiteId}
+                        onChange={(e) => handleSiteChange(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none disabled:opacity-75"
+                      >
+                        {session.sites.map((site) => (
+                          <option key={site.id} value={site.id}>
+                            {site.name} ({site.url.replace(/^https?:\/\//, '')})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <label htmlFor="timeframe-select" className="block text-xs font-semibold text-slate-300">
+                      Time Window
+                    </label>
+                    <select
+                      id="timeframe-select"
+                      value={
+                        timeframe.kind === 'rolling_year' ? 'rolling_year' : `year_${timeframe.year}`
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const match = timeframeOptions.find((opt) =>
+                          opt.kind === 'rolling_year'
+                            ? val === 'rolling_year'
+                            : val === `year_${opt.year}`,
+                        );
+                        if (match) onChangeTimeframe(match);
+                      }}
+                      className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
+                    >
+                      {timeframeOptions.map((opt) => {
+                        const val = opt.kind === 'rolling_year' ? 'rolling_year' : `year_${opt.year}`;
+                        return (
+                          <option key={val} value={val}>
+                            {opt.label}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={switchingSite}
+                    onClick={onGenerateWrapped}
+                    className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 via-indigo-500 to-fuchsia-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-60"
+                  >
+                    Generate My Jira Wrapped
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <h2 className="text-xl font-bold text-white">Connect Your Jira Account</h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Read-only access. Your session stays in an ephemeral{' '}
+                  <code className="text-xs text-slate-300">HttpOnly</code> cookie and nothing is persisted.
+                </p>
+
+                {/* Primary OAuth CTA */}
+                <div className="mt-5">
+                  {config.oauthConfigured ? (
+                    <a
+                      href="/api/auth/login"
+                      className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#0052CC] px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-900/40 transition hover:bg-[#0747A6]"
+                    >
+                      Sign in with Atlassian (OAuth 2.0)
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <div className="rounded-2xl border border-sky-400/25 bg-sky-500/10 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-sky-200">
+                            Atlassian OAuth 2.0 ready to wire
+                          </p>
+                          <p className="mt-1 text-xs text-slate-300">
+                            Add <code className="text-sky-300">ATLASSIAN_CLIENT_ID</code> &amp;{' '}
+                            <code className="text-sky-300">ATLASSIAN_CLIENT_SECRET</code> to{' '}
+                            <code>.env</code> to enable one-click Sign in with Atlassian.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onOpenOAuthGuide}
+                        className="mt-3 rounded-xl bg-sky-400 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-sky-300"
+                      >
+                        View 2-Minute Setup Steps
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Divider */}
+                <div className="my-5 flex items-center gap-3 text-xs text-slate-500">
+                  <div className="h-px flex-1 bg-white/10" />
+                  <span>OR CONNECT IMMEDIATELY</span>
+                  <div className="h-px flex-1 bg-white/10" />
+                </div>
+
+                {/* Secondary Personal API Token Proxy */}
+                <div>
+                  <button
+                    type="button"
+                    aria-expanded={showTokenForm}
+                    onClick={() => setShowTokenForm((prev) => !prev)}
+                    className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <KeyRound className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                      Use Personal API Token (No OAuth app needed)
+                    </span>
+                    {showTokenForm ? (
+                      <ChevronUp className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {showTokenForm && (
+                    <form onSubmit={handleTokenSubmit} className="mt-4 space-y-3.5">
+                      {tokenError && (
+                        <div
+                          role="alert"
+                          className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+                        >
+                          {tokenError}
+                        </div>
+                      )}
+
+                      <div>
+                        <label htmlFor="jira-site-url" className="block text-xs font-semibold text-slate-300">
+                          Jira Cloud Site
+                        </label>
+                        <p id="jira-site-hint" className="mt-0.5 text-[11px] text-slate-400">
+                          Your workspace domain (for example, modeacorp.atlassian.net).
+                        </p>
+                        <input
+                          id="jira-site-url"
+                          type="text"
+                          required
+                          aria-describedby="jira-site-hint"
+                          value={siteUrl}
+                          onChange={(e) => setSiteUrl(e.target.value)}
+                          placeholder="modeacorp.atlassian.net"
+                          className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="jira-email" className="block text-xs font-semibold text-slate-300">
+                          Atlassian Email
+                        </label>
+                        <input
+                          id="jira-email"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@modeacorp.com"
+                          className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="jira-api-token" className="block text-xs font-semibold text-slate-300">
+                          Personal API Token
+                        </label>
+                        <p id="jira-token-hint" className="mt-0.5 text-[11px] text-slate-400">
+                          Held only in server RAM for this session.{' '}
+                          <a
+                            href="https://id.atlassian.com/manage-profile/security/api-tokens"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-sky-400 underline underline-offset-2"
+                          >
+                            Create a read-scoped token
+                          </a>
+                          .
+                        </p>
+                        <input
+                          id="jira-api-token"
+                          type="password"
+                          required
+                          aria-describedby="jira-token-hint"
+                          value={apiToken}
+                          onChange={(e) => setApiToken(e.target.value)}
+                          placeholder="ATATT3x..."
+                          className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submittingToken}
+                        className="w-full rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300 disabled:opacity-60"
+                      >
+                        {submittingToken ? 'Verifying with Jira...' : 'Connect with API Token'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+
+      <footer className="relative z-10 mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 border-t border-white/10 px-6 py-6 text-xs text-slate-400">
+        <span>Jira Wrapped &bull; Zero ticket data stored</span>
+        <nav aria-label="Legal" className="flex items-center gap-5">
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateLegal('privacy');
+            }}
+            className="hover:text-white"
+          >
+            Privacy Policy
+          </a>
+          <a
+            href="/terms"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateLegal('terms');
+            }}
+            className="hover:text-white"
+          >
+            Terms of Service
+          </a>
+        </nav>
+      </footer>
+    </div>
+  );
+}
