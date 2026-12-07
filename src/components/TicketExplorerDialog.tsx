@@ -154,7 +154,7 @@ export function TicketExplorerDialog({
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
-            {filtered.map((t) => (
+            {filtered.slice(0, 250).map((t) => (
               <tr key={t.key} className="hover:bg-white/[0.03]">
                 <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-sky-300">
                   {isDemo ? (
@@ -200,6 +200,14 @@ export function TicketExplorerDialog({
               <tr>
                 <td colSpan={5} className="px-4 py-10 text-center text-slate-400">
                   No tickets match your current filter.
+                </td>
+              </tr>
+            )}
+            {filtered.length > 250 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-3 text-center text-xs text-slate-400">
+                  Showing top 250 of {filtered.length.toLocaleString()} matching tickets — use search or sort above
+                  to narrow down.
                 </td>
               </tr>
             )}

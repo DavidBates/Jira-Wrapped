@@ -671,7 +671,12 @@ export async function handleApiRequest(request: Request, env: WorkerEnv): Promis
         } catch {
           // Ignore parse failure
         }
-        return jsonResponse({ error: message }, jiraRes.status);
+        const errHeaders = new Headers();
+        const retryAfter = jiraRes.headers.get('Retry-After');
+        if (retryAfter) {
+          errHeaders.set('Retry-After', retryAfter);
+        }
+        return jsonResponse({ error: message }, jiraRes.status, errHeaders);
       }
 
       const data = (await jiraRes.json()) as {

@@ -90,7 +90,12 @@ export function downloadSummaryCardPng(stats: WrappedStats): void {
 
   // 4 Hero Metrics
   const cards = [
-    { label: 'TICKETS INVOLVED', value: String(stats.totalTickets), sub: `Across ${stats.projects.length} projects`, color: '#38bdf8' },
+    {
+      label: 'TICKETS INVOLVED',
+      value: `${stats.totalTickets.toLocaleString()}${stats.truncatedAtLimit ? '+' : ''}`,
+      sub: `Across ${stats.projects.length} projects`,
+      color: '#38bdf8',
+    },
     { label: 'TICKETS CLOSED', value: String(stats.closedTickets), sub: `${stats.completionRate}% close rate`, color: '#34d399' },
     {
       label: 'LONGEST OPEN',
