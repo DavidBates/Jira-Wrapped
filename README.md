@@ -1,6 +1,6 @@
 # Jira Wrapped
 
-An ephemeral, zero-storage **Jira Wrapped** presentation app. Connect via **Atlassian OAuth 2.0 (3LO)** or a **Personal API Token**, fetch all Jira Cloud tickets you were involved in over the past year, and step through an interactive 8-slide Year-in-Review.
+An ephemeral, zero-storage **Jira Wrapped** presentation app. Connect via **Atlassian OAuth 2.0 (3LO)** or a **Personal API Token**, fetch all Jira Cloud tickets you were involved in over the past year, and step through an interactive 9-slide Year-in-Review.
 
 ## Privacy & Zero-Storage Design
 

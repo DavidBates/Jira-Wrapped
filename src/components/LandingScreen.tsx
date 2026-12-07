@@ -176,7 +176,7 @@ export function LandingScreen({
                 Launch Interactive Demo
               </button>
               <span className="text-xs text-slate-400">
-                Explore all 8 slides immediately with sample data
+                Explore all 9 slides immediately with sample data
               </span>
             </div>
           </div>

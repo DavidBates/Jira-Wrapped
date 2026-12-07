@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Award,
@@ -22,7 +22,6 @@ import {
   SkipForward,
   Sparkles,
   Table2,
-  Upload,
   Users,
   Volume2,
   VolumeX,
@@ -33,12 +32,16 @@ import {
   audioEngine,
   getTrackForPersona,
   TRACK_CATALOG,
+  type SfxKind,
   type TrackInfo,
 } from '../lib/audioEngine';
+import { buildBanterCards } from '../lib/banterBuilder';
 import { buildSummaryText, downloadSummaryCardPng } from '../lib/exportCard';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ConfettiBurst } from './ConfettiBurst';
+import { EmojiBurst, type ReactionKind } from './EmojiBurst';
 import { TicketExplorerDialog } from './TicketExplorerDialog';
+import { TypewriterBanter } from './TypewriterBanter';
 
 interface WrappedDeckProps {
   stats: WrappedStats;
@@ -47,24 +50,26 @@ interface WrappedDeckProps {
 }
 
 const SLIDE_NAMES = [
-  'Persona',
+  'Year at a Glance',
   'Tickets Closed',
   'Longest Open',
   'Most Commented',
   'Peak Rhythm',
   'Projects & Mix',
   'Milestones',
+  'Your Persona',
   'Summary Card',
 ];
 
 const SLIDE_BACKGROUNDS = [
-  'from-indigo-950 via-slate-950 to-fuchsia-950',
+  'from-sky-950 via-slate-950 to-indigo-950',
   'from-emerald-950 via-slate-950 to-teal-950',
   'from-orange-950 via-slate-950 to-rose-950',
   'from-fuchsia-950 via-slate-950 to-violet-950',
-  'from-sky-950 via-slate-950 to-indigo-950',
+  'from-cyan-950 via-slate-950 to-indigo-950',
   'from-violet-950 via-slate-950 to-slate-950',
   'from-amber-950 via-slate-950 to-rose-950',
+  'from-indigo-950 via-purple-950 to-fuchsia-950',
   'from-slate-950 via-indigo-950 to-slate-950',
 ];
 
@@ -77,28 +82,78 @@ const BADGE_STYLES: Record<UnlockedBadge['tone'], string> = {
   violet: 'border-violet-400/30 bg-violet-500/15 text-violet-200',
 };
 
-const AUTO_ADVANCE_MS = 8500;
+const AUTO_ADVANCE_REVEAL_MS = 8500;
+const AUTO_ADVANCE_BANTER_PAUSE_MS = 1900;
+const REVEAL_SYNC_DELAY_MS = 180;
+
+function getRevealCue(
+  slideIndex: number,
+  stats: WrappedStats,
+): { sfx: SfxKind; emoji: ReactionKind | null } {
+  switch (slideIndex) {
+    case 0:
+      if (stats.totalTickets >= 120) return { sfx: 'whoa', emoji: 'whoa' };
+      if (stats.totalTickets > 0) return { sfx: 'wow', emoji: 'wow' };
+      return { sfx: 'why', emoji: 'why' };
+    case 1:
+      if (stats.completionRate >= 75) return { sfx: 'cheer', emoji: 'cheer' };
+      if (stats.completionRate < 45 && stats.openTickets > stats.closedTickets) {
+        return { sfx: 'why', emoji: 'why' };
+      }
+      return { sfx: 'reveal', emoji: null };
+    case 2:
+      if (stats.longestOpen && stats.longestOpen.ageDays >= 200) return { sfx: 'why', emoji: 'why' };
+      if (stats.longestOpen && stats.longestOpen.ageDays >= 90) return { sfx: 'gasp', emoji: 'gasp' };
+      if (!stats.longestOpen && stats.longestLifecycle) return { sfx: 'wow', emoji: 'wow' };
+      return { sfx: 'reveal', emoji: null };
+    case 3:
+      if (stats.mostCommented && stats.mostCommented.commentCount >= 20) {
+        return { sfx: 'gasp', emoji: 'gasp' };
+      }
+      if (stats.mostCommented && stats.mostCommented.commentCount >= 10) {
+        return { sfx: 'whoa', emoji: 'whoa' };
+      }
+      return { sfx: 'reveal', emoji: null };
+    case 4:
+      if (stats.peakMonth && stats.peakMonth.touched >= 25) return { sfx: 'whoa', emoji: 'whoa' };
+      return { sfx: 'reveal', emoji: null };
+    case 5:
+      if (stats.projects.length >= 4) return { sfx: 'wow', emoji: 'wow' };
+      return { sfx: 'reveal', emoji: null };
+    case 6:
+      return { sfx: 'badge', emoji: 'badge' };
+    case 7:
+      return stats.totalTickets === 0
+        ? { sfx: 'why', emoji: 'why' }
+        : { sfx: 'cheer', emoji: 'cheer' };
+    case 8:
+      return { sfx: 'finale', emoji: 'finale' };
+    default:
+      return { sfx: 'reveal', emoji: null };
+  }
+}
 
 export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
   const [slideIndex, setSlideIndex] = useState(0);
+  const [phase, setPhase] = useState<'banter' | 'reveal'>('banter');
+  const [banterTypingDone, setBanterTypingDone] = useState(false);
+  const [revealSyncKey, setRevealSyncKey] = useState<string | null>(null);
   const [autoPlay, setAutoPlay] = useState(true);
   const [musicOn, setMusicOn] = useState(false);
   const [musicMode, setMusicMode] = useState<'none' | 'file' | 'synth'>('none');
   const [activeTrack, setActiveTrack] = useState<TrackInfo>(() =>
     getTrackForPersona(stats.persona.id),
   );
-  const [customTrackName, setCustomTrackName] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [explorerOpen, setExplorerOpen] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const userMutedRef = useRef(false);
   const totalSlides = SLIDE_NAMES.length;
+  const banterCards = useMemo(() => buildBanterCards(stats), [stats]);
 
   useEffect(() => {
     const initialTrack = getTrackForPersona(stats.persona.id);
     setActiveTrack(initialTrack);
-    setCustomTrackName(null);
     userMutedRef.current = false;
 
     let cancelled = false;
@@ -106,6 +161,12 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
 
     const tryAutoStart = async () => {
       if (cancelled || userMutedRef.current) return;
+      if (audioEngine.isPlaying() && audioEngine.getCurrentUrl() === initialTrack.url) {
+        const currentMode = audioEngine.getMode();
+        setMusicOn(true);
+        setMusicMode(currentMode === 'none' ? 'file' : currentMode);
+        return;
+      }
       const mode = await audioEngine.startMusic(initialTrack.url);
       if (cancelled || userMutedRef.current) {
         audioEngine.stopMusic();
@@ -153,7 +214,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
       setMusicMode('none');
     } else {
       userMutedRef.current = false;
-      const mode = await audioEngine.startMusic(customTrackName ? undefined : activeTrack.url);
+      const mode = await audioEngine.startMusic(activeTrack.url);
       if (mode !== 'blocked') {
         setMusicOn(true);
         setMusicMode(mode);
@@ -166,7 +227,6 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
     const idx = TRACK_CATALOG.findIndex((t) => t.id === activeTrack.id);
     const nextTrack = TRACK_CATALOG[(idx + 1) % TRACK_CATALOG.length];
     setActiveTrack(nextTrack);
-    setCustomTrackName(null);
     const mode = await audioEngine.startMusic(nextTrack.url);
     if (mode !== 'blocked') {
       setMusicOn(true);
@@ -174,27 +234,19 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
     }
   };
 
-  const handleUploadTrack = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    userMutedRef.current = false;
-    await audioEngine.loadCustomFile(file);
-    setCustomTrackName(file.name.replace(/\.[^/.]+$/, ''));
-    setMusicOn(true);
-    setMusicMode('file');
-  };
-
-  const goToSlide = useCallback(
-    (nextIdx: number) => {
+  const transitionTo = useCallback(
+    (nextIdx: number, nextPhase: 'banter' | 'reveal', direction: 'forward' | 'backward') => {
       const clamped = Math.max(0, Math.min(totalSlides - 1, nextIdx));
-      if (clamped === slideIndex) return;
+      if (clamped === slideIndex && nextPhase === phase) return;
 
-      audioEngine.playSlideCue(clamped === totalSlides - 1);
-
-      const direction = clamped > slideIndex ? 'forward' : 'backward';
       const applyUpdate = () => {
         flushSync(() => {
           setSlideIndex(clamped);
+          setPhase(nextPhase);
+          setRevealSyncKey(null);
+          if (nextPhase === 'banter') {
+            setBanterTypingDone(false);
+          }
         });
       };
 
@@ -215,9 +267,74 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
       }
 
       setSlideIndex(clamped);
+      setPhase(nextPhase);
+      setRevealSyncKey(null);
+      if (nextPhase === 'banter') {
+        setBanterTypingDone(false);
+      }
     },
-    [slideIndex, totalSlides],
+    [slideIndex, phase, totalSlides],
   );
+
+  // Synchronize reveal SFX + visual explosion exactly when the card lands
+  useEffect(() => {
+    if (phase === 'banter') {
+      setRevealSyncKey(null);
+      if (slideIndex > 0) {
+        const timer = window.setTimeout(() => {
+          audioEngine.playSfx('banter');
+        }, 120);
+        return () => window.clearTimeout(timer);
+      }
+      return undefined;
+    }
+
+    const cue = getRevealCue(slideIndex, stats);
+    const timer = window.setTimeout(() => {
+      audioEngine.playSfx(cue.sfx);
+      setRevealSyncKey(`reveal-${slideIndex}-${stats.totalTickets}`);
+    }, REVEAL_SYNC_DELAY_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [phase, slideIndex, stats]);
+
+  const goForward = useCallback(() => {
+    if (phase === 'banter') {
+      transitionTo(slideIndex, 'reveal', 'forward');
+      return;
+    }
+    if (slideIndex < totalSlides - 1) {
+      transitionTo(slideIndex + 1, 'banter', 'forward');
+    }
+  }, [phase, slideIndex, totalSlides, transitionTo]);
+
+  const goBackward = useCallback(() => {
+    if (phase === 'reveal' && slideIndex === 0) {
+      transitionTo(0, 'banter', 'backward');
+      return;
+    }
+    if (slideIndex > 0) {
+      transitionTo(slideIndex - 1, 'reveal', 'backward');
+    }
+  }, [phase, slideIndex, transitionTo]);
+
+  const jumpToChapter = useCallback(
+    (idx: number) => {
+      if (idx === slideIndex) {
+        if (phase === 'banter') {
+          transitionTo(idx, 'reveal', 'forward');
+        }
+        return;
+      }
+      const direction = idx > slideIndex ? 'forward' : 'backward';
+      transitionTo(idx, 'banter', direction);
+    },
+    [slideIndex, phase, transitionTo],
+  );
+
+  const handleTypingComplete = useCallback(() => {
+    setBanterTypingDone(true);
+  }, []);
 
   // Update document title dynamically per slide
   useEffect(() => {
@@ -230,15 +347,24 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
   // Optional auto-advance timer (respects user pause control)
   useEffect(() => {
     if (!autoPlay || explorerOpen) return;
+
+    if (phase === 'banter') {
+      if (!banterTypingDone) return;
+      const timer = window.setTimeout(() => {
+        goForward();
+      }, AUTO_ADVANCE_BANTER_PAUSE_MS);
+      return () => window.clearTimeout(timer);
+    }
+
     if (slideIndex >= totalSlides - 1) {
       setAutoPlay(false);
       return;
     }
     const timer = window.setTimeout(() => {
-      goToSlide(slideIndex + 1);
-    }, AUTO_ADVANCE_MS);
+      goForward();
+    }, AUTO_ADVANCE_REVEAL_MS);
     return () => window.clearTimeout(timer);
-  }, [autoPlay, explorerOpen, slideIndex, totalSlides, goToSlide]);
+  }, [autoPlay, explorerOpen, phase, banterTypingDone, slideIndex, totalSlides, goForward]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -251,10 +377,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
       }
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        goToSlide(slideIndex + 1);
+        goForward();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        goToSlide(slideIndex - 1);
+        goBackward();
       } else if (e.key === ' ') {
         e.preventDefault();
         setAutoPlay((prev) => !prev);
@@ -262,7 +388,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [explorerOpen, slideIndex, goToSlide]);
+  }, [explorerOpen, goForward, goBackward]);
 
   const handleCopySummary = async () => {
     try {
@@ -280,6 +406,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
   );
   const maxWeekdayCount = Math.max(1, ...stats.weekdayDistribution.map((w) => w.count));
   const slowBurnTicket = stats.longestOpen || stats.longestLifecycle;
+  const activeRevealCue = phase === 'reveal' ? getRevealCue(slideIndex, stats) : null;
 
   return (
     <div
@@ -295,13 +422,22 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
         className="orb-motion pointer-events-none fixed -right-24 -bottom-32 h-[28rem] w-[28rem] rounded-full bg-sky-500/15 blur-3xl"
       />
 
-      {/* Confetti celebration on Finale Summary Card */}
-      {slideIndex === totalSlides - 1 && <ConfettiBurst triggerKey={`finale-${stats.user.accountId}`} />}
+      {/* Synchronized Confetti + Emoji Explosions on Stat Reveal Cards */}
+      {phase === 'reveal' && revealSyncKey && slideIndex === totalSlides - 1 && (
+        <ConfettiBurst triggerKey={revealSyncKey} />
+      )}
+      {phase === 'reveal' && revealSyncKey && activeRevealCue?.emoji && (
+        <EmojiBurst
+          triggerKey={revealSyncKey}
+          kind={activeRevealCue.emoji}
+          count={activeRevealCue.emoji === 'finale' ? 28 : 40}
+        />
+      )}
 
       {/* Top Story Bar & Controls */}
       <header className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-5 sm:px-6">
         {/* Progress Segments */}
-        <nav aria-label="Presentation slides" className="grid grid-cols-8 gap-1.5">
+        <nav aria-label="Presentation slides" className="grid grid-cols-9 gap-1.5">
           {SLIDE_NAMES.map((name, idx) => {
             const active = idx === slideIndex;
             const past = idx < slideIndex;
@@ -309,20 +445,24 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               <button
                 key={name}
                 type="button"
-                onClick={() => goToSlide(idx)}
-                aria-label={`Slide ${idx + 1} of ${totalSlides}: ${name}`}
+                onClick={() => jumpToChapter(idx)}
+                aria-label={`Chapter ${idx + 1} of ${totalSlides}: ${name}`}
                 aria-current={active ? 'step' : undefined}
                 className="group py-2 focus:outline-none"
               >
-                <span
-                  className={`block h-1.5 w-full rounded-full transition-all duration-300 ${
-                    active
-                      ? 'bg-white shadow-sm shadow-white/50'
-                      : past
-                        ? 'bg-white/60 group-hover:bg-white/80'
-                        : 'bg-white/20 group-hover:bg-white/40'
-                  }`}
-                />
+                <span className="block h-1.5 w-full overflow-hidden rounded-full bg-white/20 transition-all duration-300 group-hover:bg-white/35">
+                  <span
+                    className={`block h-full rounded-full transition-all duration-500 ${
+                      past
+                        ? 'w-full bg-white/65'
+                        : active && phase === 'reveal'
+                          ? 'w-full bg-white shadow-sm shadow-white/50'
+                          : active && phase === 'banter'
+                            ? 'w-1/2 bg-sky-300'
+                            : 'w-0'
+                    }`}
+                  />
+                </span>
               </button>
             );
           })}
@@ -349,7 +489,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               <button
                 type="button"
                 onClick={toggleMusic}
-                aria-label={musicOn ? 'Mute soundtrack' : `Play ${customTrackName || activeTrack.title}`}
+                aria-label={musicOn ? 'Mute soundtrack' : `Play ${activeTrack.title}`}
                 className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium transition ${
                   musicOn
                     ? 'bg-fuchsia-500/20 text-fuchsia-100'
@@ -360,7 +500,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                   <>
                     <Volume2 className="h-3.5 w-3.5 text-fuchsia-300" aria-hidden="true" />
                     <span className="max-w-[9rem] truncate">
-                      {musicMode === 'synth' ? 'Synth Fallback' : customTrackName || activeTrack.title}
+                      {musicMode === 'synth' ? 'Synth Fallback' : activeTrack.title}
                     </span>
                     <span className="flex h-3 items-end gap-0.5" aria-hidden="true">
                       <span className="eq-bar w-0.5 rounded-full bg-fuchsia-300" style={{ height: '100%' }} />
@@ -392,25 +532,6 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               </button>
             </div>
 
-            {/* Optional local ElevenLabs MP3 preview */}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="audio/*"
-              onChange={handleUploadTrack}
-              className="visually-hidden"
-              aria-label="Preview custom audio track"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              title="Preview your ElevenLabs MP3/WAV track in memory"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-            >
-              <Upload className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-              <span className="hidden sm:inline">Load MP3</span>
-            </button>
-
             <button
               type="button"
               onClick={() => setAutoPlay((p) => !p)}
@@ -432,7 +553,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
 
             <button
               type="button"
-              onClick={onBackHome}
+              onClick={() => {
+                audioEngine.stopMusic();
+                onBackHome();
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
             >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
@@ -442,7 +566,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
             {!stats.isDemo && (
               <button
                 type="button"
-                onClick={onLogout}
+                onClick={() => {
+                  audioEngine.stopMusic();
+                  void onLogout();
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition hover:bg-rose-500/20"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -456,10 +583,20 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
       {/* Main Slide Stage */}
       <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-8 sm:px-6">
         <div
-          key={slideIndex}
+          key={`${slideIndex}-${phase}`}
           className="slide-stage rounded-3xl border border-white/15 bg-slate-950/50 p-6 shadow-2xl backdrop-blur-xl sm:p-10"
         >
-          {/* Slide 1: Persona & Welcome */}
+          {phase === 'banter' ? (
+            <TypewriterBanter
+              card={banterCards[slideIndex]}
+              autoPlay={autoPlay}
+              musicOn={musicOn}
+              onTypingComplete={handleTypingComplete}
+              onContinue={goForward}
+            />
+          ) : (
+            <>
+              {/* Slide 1: Year at a Glance (no persona spoiler) */}
           {slideIndex === 0 && (
             <div className="flex flex-col items-start gap-6">
               <div className="anim-reveal flex w-full flex-wrap items-center justify-between gap-4">
@@ -477,7 +614,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                   )}
                   <div>
                     <p className="text-xs font-bold tracking-widest text-sky-400 uppercase">
-                      {stats.timeframeLabel} &bull; {stats.persona.archetype} Archetype
+                      {stats.timeframeLabel} &bull; {stats.siteName}
                     </p>
                     <p className="text-xl font-bold text-white">{stats.user.displayName}</p>
                   </div>
@@ -496,37 +633,19 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               </div>
 
               <div className="anim-reveal" style={{ animationDelay: '90ms' }}>
-                <p className="text-sm font-semibold text-fuchsia-300">
-                  You touched <AnimatedNumber value={stats.totalTickets} /> Jira tickets across{' '}
-                  {stats.projects.length} {stats.projects.length === 1 ? 'project' : 'projects'}.
+                <p className="text-sm font-semibold tracking-wider text-sky-300 uppercase">
+                  Your Year at a Glance
                 </p>
-                <h1 className="mt-3 flex flex-wrap items-center gap-3 text-4xl font-black tracking-tight text-white sm:text-6xl">
-                  <span aria-hidden="true">{stats.persona.emoji}</span>
-                  <span>{stats.persona.title}</span>
+                <h1 className="mt-3 text-5xl font-black tracking-tight text-white sm:text-7xl">
+                  <AnimatedNumber value={stats.totalTickets} />{' '}
+                  <span className="text-2xl font-bold text-sky-300 sm:text-4xl">tickets touched</span>
                 </h1>
-                <p
-                  className={`mt-3 inline-block bg-gradient-to-r ${stats.persona.accentGradient} bg-clip-text text-xl font-bold text-transparent sm:text-2xl`}
-                >
-                  &ldquo;{stats.persona.tagline}&rdquo;
-                </p>
-                <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300">
-                  {stats.persona.description}
+                <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+                  Spanning <strong className="text-white">{stats.projects.length}</strong>{' '}
+                  {stats.projects.length === 1 ? 'project' : 'projects'} across {stats.timeframeLabel}. Let&rsquo;s
+                  see how those tickets actually played out.
                 </p>
               </div>
-
-              {stats.badges.length > 0 && (
-                <div className="anim-reveal flex flex-wrap gap-2" style={{ animationDelay: '180ms' }}>
-                  {stats.badges.map((badge) => (
-                    <span
-                      key={badge.id}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${BADGE_STYLES[badge.tone]}`}
-                    >
-                      <Sparkles className="h-3 w-3" aria-hidden="true" />
-                      {badge.title}
-                    </span>
-                  ))}
-                </div>
-              )}
 
               {stats.truncatedAtLimit && (
                 <p className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
@@ -1126,8 +1245,66 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
             </div>
           )}
 
-          {/* Slide 8: Shareable Bento Summary */}
+          {/* Slide 8: The Big Persona Reveal */}
           {slideIndex === 7 && (
+            <div className="flex flex-col items-start gap-6 py-2">
+              <div className="anim-reveal inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-3.5 py-1 text-xs font-bold tracking-wider text-fuchsia-200 uppercase">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                {stats.persona.archetype} Archetype &bull; Your Jira Persona
+              </div>
+
+              <div className="anim-pop" style={{ animationDelay: '90ms' }}>
+                <h1 className="flex flex-wrap items-center gap-4 text-4xl font-black tracking-tight text-white sm:text-6xl">
+                  <span aria-hidden="true" className="text-5xl sm:text-7xl">
+                    {stats.persona.emoji}
+                  </span>
+                  <span>{stats.persona.title}</span>
+                </h1>
+                <p
+                  className={`mt-4 inline-block bg-gradient-to-r ${stats.persona.accentGradient} bg-clip-text text-xl font-bold text-transparent sm:text-3xl`}
+                >
+                  &ldquo;{stats.persona.tagline}&rdquo;
+                </p>
+                <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg">
+                  {stats.persona.description}
+                </p>
+              </div>
+
+              {stats.badges.length > 0 && (
+                <div className="anim-reveal flex flex-wrap gap-2 pt-1" style={{ animationDelay: '190ms' }}>
+                  {stats.badges.map((badge) => (
+                    <span
+                      key={badge.id}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${BADGE_STYLES[badge.tone]}`}
+                    >
+                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      {badge.title}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid w-full gap-4 pt-2 sm:grid-cols-3">
+                {[
+                  ['Completion Rate', `${stats.completionRate}%`],
+                  ['Peak Month', stats.peakMonth?.fullLabel || '—'],
+                  ['Soundtrack Match', activeTrack.title],
+                ].map(([label, val], idx) => (
+                  <div
+                    key={label}
+                    className="anim-pop rounded-2xl border border-white/10 bg-white/[0.05] p-4"
+                    style={{ animationDelay: `${240 + idx * 80}ms` }}
+                  >
+                    <p className="text-xs text-slate-400">{label}</p>
+                    <p className="mt-1 truncate text-lg font-extrabold text-white">{val}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Slide 9: Shareable Bento Summary */}
+          {slideIndex === 8 && (
             <div>
               <div className="anim-reveal flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -1262,7 +1439,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                     type="button"
                     onClick={() => {
                       setAutoPlay(true);
-                      goToSlide(0);
+                      transitionTo(0, 'banter', 'backward');
                     }}
                     className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-100 transition hover:bg-white/10"
                   >
@@ -1277,6 +1454,8 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               </div>
             </div>
           )}
+            </>
+          )}
         </div>
       </main>
 
@@ -1284,8 +1463,8 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
       <footer className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-4 pb-6 sm:px-6">
         <button
           type="button"
-          onClick={() => goToSlide(slideIndex - 1)}
-          disabled={slideIndex === 0}
+          onClick={goBackward}
+          disabled={slideIndex === 0 && phase === 'banter'}
           className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-35"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -1293,16 +1472,17 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
         </button>
 
         <span aria-live="polite" className="text-xs font-medium text-slate-300">
-          {slideIndex + 1} / {totalSlides} &bull; {SLIDE_NAMES[slideIndex]}
+          {slideIndex + 1} / {totalSlides} &bull;{' '}
+          {phase === 'banter' ? `${SLIDE_NAMES[slideIndex]} Intro` : SLIDE_NAMES[slideIndex]}
         </span>
 
         <button
           type="button"
-          onClick={() => goToSlide(slideIndex + 1)}
-          disabled={slideIndex === totalSlides - 1}
+          onClick={goForward}
+          disabled={slideIndex === totalSlides - 1 && phase === 'reveal'}
           className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-slate-200 disabled:opacity-35"
         >
-          Next
+          {phase === 'banter' ? 'Reveal' : 'Next'}
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </footer>

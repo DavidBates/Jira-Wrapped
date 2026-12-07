@@ -84,15 +84,64 @@ export function getTrackForPersona(personaId: string): TrackInfo {
   return TRACK_CATALOG.find((t) => t.id === trackId) || TRACK_CATALOG[0];
 }
 
+export type SfxKind =
+  | 'banter'
+  | 'reveal'
+  | 'badge'
+  | 'gasp'
+  | 'cheer'
+  | 'whoa'
+  | 'wow'
+  | 'why'
+  | 'finale';
+
+const SFX_URLS: Record<SfxKind, string> = {
+  banter: '/audio/sfx/banter-pop.mp3',
+  reveal: '/audio/sfx/reveal.mp3',
+  badge: '/audio/sfx/badge-sparkle.mp3',
+  gasp: '/audio/sfx/gasp.mp3',
+  cheer: '/audio/sfx/cheer.mp3',
+  whoa: '/audio/sfx/whoa.mp3',
+  wow: '/audio/sfx/wow.mp3',
+  why: '/audio/sfx/why.mp3',
+  finale: '/audio/sfx/finale.mp3',
+};
+
+const TYPING_LOOPS = [
+  '/audio/sfx/typing-loop-1.mp3',
+  '/audio/sfx/typing-loop-2.mp3',
+];
+
+const BASE_MUSIC_VOLUME = 0.45;
+const DUCKED_MUSIC_VOLUME = 0.14;
+
 class WrappedAudioEngine {
   private ctx: AudioContext | null = null;
   private audioEl: HTMLAudioElement | null = null;
-  private customObjectUrl: string | null = null;
+  private activeSfxEl: HTMLAudioElement | null = null;
+  private activeSfxSource: AudioBufferSourceNode | null = null;
+  private sfxBuffers = new Map<string, AudioBuffer>();
+  private preloadStarted = false;
+  private typingEl: HTMLAudioElement | null = null;
+  private typingLoopIndex = 0;
+  private typingSessionId = 0;
+  private duckTimer: number | null = null;
+  private fadeTimer: number | null = null;
   private synthTimer: number | null = null;
   private synthMaster: GainNode | null = null;
   private playing = false;
   private mode: 'none' | 'file' | 'synth' = 'none';
+  private currentUrl: string | null = null;
   private step = 0;
+  private playSessionId = 0;
+
+  isPlaying(): boolean {
+    return this.playing;
+  }
+
+  getCurrentUrl(): string | null {
+    return this.currentUrl;
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -109,16 +158,6 @@ class WrappedAudioEngine {
     return this.ctx;
   }
 
-  private async hasHostedTrack(trackUrl: string): Promise<boolean> {
-    try {
-      const res = await fetch(trackUrl, { method: 'HEAD' });
-      const contentType = res.headers.get('content-type') || '';
-      return res.ok && (contentType.startsWith('audio/') || contentType.includes('octet-stream'));
-    } catch {
-      return false;
-    }
-  }
-
   async unlock(): Promise<void> {
     const ctx = this.ensureContext();
     if (ctx && ctx.state === 'suspended') {
@@ -128,45 +167,71 @@ class WrappedAudioEngine {
         // Ignore resume errors before user gesture
       }
     }
+    this.preloadSfx();
+  }
+
+  preloadSfx(): void {
+    if (this.preloadStarted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.preloadStarted = true;
+
+    const allUrls = [...Object.values(SFX_URLS), ...TYPING_LOOPS];
+    for (const url of allUrls) {
+      void fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+        .then((decoded) => {
+          if (decoded) this.sfxBuffers.set(url, decoded);
+        })
+        .catch(() => {
+          // Fallback to HTMLAudioElement on demand
+        });
+    }
   }
 
   async startMusic(trackUrl?: string): Promise<'file' | 'synth' | 'blocked'> {
     this.stopMusic();
+    const sessionId = this.playSessionId;
     this.playing = true;
-
-    if (this.customObjectUrl && !trackUrl) {
-      return this.playAudioUrl(this.customObjectUrl);
-    }
+    this.preloadSfx();
 
     const targetUrl = trackUrl || TRACK_CATALOG[0].url;
-    if (await this.hasHostedTrack(targetUrl)) {
-      return this.playAudioUrl(targetUrl);
-    }
-
-    this.startSynthLoop();
-    return 'synth';
+    return this.playAudioUrl(targetUrl, sessionId);
   }
 
-  async loadCustomFile(file: File): Promise<void> {
-    if (this.customObjectUrl) {
-      URL.revokeObjectURL(this.customObjectUrl);
-    }
-    this.customObjectUrl = URL.createObjectURL(file);
-    await this.startMusic();
-  }
-
-  private async playAudioUrl(src: string): Promise<'file' | 'synth' | 'blocked'> {
+  private async playAudioUrl(
+    src: string,
+    sessionId: number,
+  ): Promise<'file' | 'synth' | 'blocked'> {
     const audio = new Audio(src);
     audio.loop = true;
-    audio.volume = 0.45;
+    audio.volume = BASE_MUSIC_VOLUME;
     this.audioEl = audio;
+    this.currentUrl = src;
     this.mode = 'file';
     try {
       await audio.play();
+      if (sessionId !== this.playSessionId || !this.playing) {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.src = '';
+        if (this.audioEl === audio) {
+          this.audioEl = null;
+          this.currentUrl = null;
+        }
+        return 'blocked';
+      }
       return 'file';
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
-      this.audioEl = null;
+      if (this.audioEl === audio) {
+        this.audioEl = null;
+        this.currentUrl = null;
+      }
+      if (sessionId !== this.playSessionId || !this.playing) {
+        return 'blocked';
+      }
       if (name === 'NotAllowedError') {
         this.playing = false;
         this.mode = 'none';
@@ -259,12 +324,118 @@ class WrappedAudioEngine {
     this.synthTimer = window.setInterval(triggerStep, 134);
   }
 
+  private stopActiveSfx(): void {
+    if (this.activeSfxSource) {
+      try {
+        this.activeSfxSource.stop();
+        this.activeSfxSource.disconnect();
+      } catch {
+        // Ignore already-stopped source
+      }
+      this.activeSfxSource = null;
+    }
+    if (this.activeSfxEl) {
+      this.activeSfxEl.pause();
+      this.activeSfxEl.currentTime = 0;
+      this.activeSfxEl.src = '';
+      this.activeSfxEl = null;
+    }
+  }
+
+  private clearDuckTimers(): void {
+    if (this.duckTimer !== null) {
+      window.clearTimeout(this.duckTimer);
+      this.duckTimer = null;
+    }
+    if (this.fadeTimer !== null) {
+      window.clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+  }
+
+  private duckMusic(holdMs: number): void {
+    if (!this.playing) return;
+    this.clearDuckTimers();
+
+    if (this.audioEl) {
+      this.audioEl.volume = DUCKED_MUSIC_VOLUME;
+    }
+
+    this.duckTimer = window.setTimeout(() => {
+      this.duckTimer = null;
+      if (!this.playing || !this.audioEl) return;
+
+      const startVol = this.audioEl.volume;
+      const steps = 12;
+      let step = 0;
+      this.fadeTimer = window.setInterval(() => {
+        if (!this.playing || !this.audioEl) {
+          this.clearDuckTimers();
+          return;
+        }
+        step += 1;
+        const t = Math.min(1, step / steps);
+        this.audioEl.volume = Math.min(
+          1,
+          Math.max(0, startVol + (BASE_MUSIC_VOLUME - startVol) * t),
+        );
+        if (step >= steps) {
+          this.clearDuckTimers();
+        }
+      }, 45);
+    }, holdMs);
+  }
+
+  startTypingLoop(): void {
+    if (!this.playing) return;
+    this.stopTypingLoop();
+
+    const sessionId = this.typingSessionId;
+    const src = TYPING_LOOPS[this.typingLoopIndex % TYPING_LOOPS.length];
+    this.typingLoopIndex = (this.typingLoopIndex + 1) % TYPING_LOOPS.length;
+
+    const el = new Audio(src);
+    el.loop = true;
+    el.volume = 0.24;
+    this.typingEl = el;
+
+    void el
+      .play()
+      .then(() => {
+        if (sessionId !== this.typingSessionId || !this.playing) {
+          el.pause();
+          el.currentTime = 0;
+          el.src = '';
+          if (this.typingEl === el) this.typingEl = null;
+        }
+      })
+      .catch(() => {
+        if (this.typingEl === el) this.typingEl = null;
+      });
+  }
+
+  stopTypingLoop(): void {
+    this.typingSessionId += 1;
+    if (this.typingEl) {
+      this.typingEl.pause();
+      this.typingEl.currentTime = 0;
+      this.typingEl.src = '';
+      this.typingEl = null;
+    }
+  }
+
   stopMusic(): void {
+    this.playSessionId += 1;
     this.playing = false;
     this.mode = 'none';
+    this.currentUrl = null;
+    this.clearDuckTimers();
+    this.stopTypingLoop();
+    this.stopActiveSfx();
     if (this.audioEl) {
       this.audioEl.pause();
       this.audioEl.currentTime = 0;
+      this.audioEl.src = '';
       this.audioEl = null;
     }
     if (this.synthTimer !== null) {
@@ -281,7 +452,64 @@ class WrappedAudioEngine {
     }
   }
 
-  playSlideCue(isFinale = false): void {
+  playSfx(kind: SfxKind): void {
+    if (!this.playing) return;
+    this.stopActiveSfx();
+
+    const isBigReaction =
+      kind === 'cheer' || kind === 'gasp' || kind === 'whoa' || kind === 'wow' || kind === 'why';
+
+    if (kind === 'finale') {
+      this.duckMusic(2200);
+    } else if (isBigReaction) {
+      this.duckMusic(1300);
+    }
+
+    const volume = kind === 'finale' ? 0.74 : isBigReaction ? 0.64 : 0.34;
+    const sfxUrl = SFX_URLS[kind];
+
+    // Prefer pre-decoded Web Audio buffer for sample-accurate zero-latency sync
+    const buffer = this.sfxBuffers.get(sfxUrl);
+    const ctx = this.ensureContext();
+    if (buffer && ctx && ctx.state === 'running') {
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      this.activeSfxSource = source;
+      source.onended = () => {
+        if (this.activeSfxSource === source) {
+          this.activeSfxSource = null;
+        }
+      };
+      source.start(0);
+      return;
+    }
+
+    const sfx = new Audio(sfxUrl);
+    sfx.volume = volume;
+    this.activeSfxEl = sfx;
+
+    sfx.addEventListener('ended', () => {
+      if (this.activeSfxEl === sfx) {
+        this.activeSfxEl = null;
+      }
+    });
+
+    void sfx.play().catch((err) => {
+      if (this.activeSfxEl === sfx) {
+        this.activeSfxEl = null;
+      }
+      const name = err instanceof Error ? err.name : '';
+      if (name !== 'NotAllowedError') {
+        this.playSynthCue(kind === 'finale' || kind === 'badge' || kind === 'cheer');
+      }
+    });
+  }
+
+  private playSynthCue(isFinale = false): void {
     if (!this.playing) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -310,10 +538,6 @@ class WrappedAudioEngine {
 
   dispose(): void {
     this.stopMusic();
-    if (this.customObjectUrl) {
-      URL.revokeObjectURL(this.customObjectUrl);
-      this.customObjectUrl = null;
-    }
   }
 }
 

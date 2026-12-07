@@ -4,7 +4,7 @@ import { LegalPage } from './components/LegalPage';
 import { OAuthSetupDialog } from './components/OAuthSetupDialog';
 import { WrappedDeck } from './components/WrappedDeck';
 import { DEMO_USER, generateDemoIssues } from './lib/demoData';
-import { audioEngine } from './lib/audioEngine';
+import { audioEngine, getTrackForPersona } from './lib/audioEngine';
 import {
   createTokenSession,
   fetchAllInvolvedIssues,
@@ -97,6 +97,7 @@ export function App() {
 
   const handleGenerateWrapped = async () => {
     if (!session.authenticated || !session.user) return;
+    audioEngine.stopMusic();
     void audioEngine.unlock();
     setAuthError(null);
     setErrorMessage(null);
@@ -127,6 +128,8 @@ export function App() {
         truncatedAtLimit,
       });
 
+      const track = getTrackForPersona(computed.persona.id);
+      void audioEngine.startMusic(track.url);
       setWrappedStats(computed);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -145,23 +148,30 @@ export function App() {
   };
 
   const handleLaunchDemo = () => {
-    void audioEngine.unlock();
     setErrorMessage(null);
     const demoIssues = generateDemoIssues();
     const computed = computeWrappedStats({
       issues: demoIssues,
       user: DEMO_USER,
-      siteName: 'modeacorp.atlassian.net (Demo)',
-      siteUrl: 'https://modeacorp.atlassian.net',
+      siteName: 'fakecorp.atlassian.net (Demo)',
+      siteUrl: 'https://fakecorp.atlassian.net',
       timeframe,
       isDemo: true,
       truncatedAtLimit: false,
     });
+    const track = getTrackForPersona(computed.persona.id);
+    void audioEngine.startMusic(track.url);
     setWrappedStats(computed);
+  };
+
+  const handleBackHome = () => {
+    audioEngine.stopMusic();
+    setWrappedStats(null);
   };
 
   const handleLogout = async () => {
     abortRef.current?.abort();
+    audioEngine.stopMusic();
     await logoutSession();
     setWrappedStats(null);
     setSession({ authenticated: false });
@@ -182,7 +192,7 @@ export function App() {
       {wrappedStats ? (
         <WrappedDeck
           stats={wrappedStats}
-          onBackHome={() => setWrappedStats(null)}
+          onBackHome={handleBackHome}
           onLogout={handleLogout}
         />
       ) : (
