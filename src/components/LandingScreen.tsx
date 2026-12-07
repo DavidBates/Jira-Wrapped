@@ -63,7 +63,7 @@ export function LandingScreen({
   onLogout,
 }: LandingScreenProps) {
   const [showTokenForm, setShowTokenForm] = useState(false);
-  const [siteUrl, setSiteUrl] = useState('modeacorp.atlassian.net');
+  const [siteUrl, setSiteUrl] = useState('');
   const [email, setEmail] = useState('');
   const [apiToken, setApiToken] = useState('');
   const [submittingToken, setSubmittingToken] = useState(false);
@@ -431,7 +431,7 @@ export function LandingScreen({
                           Jira Cloud Site
                         </label>
                         <p id="jira-site-hint" className="mt-0.5 text-[11px] text-slate-400">
-                          Your workspace domain (for example, modeacorp.atlassian.net).
+                          Your workspace domain (for example, your-company.atlassian.net).
                         </p>
                         <input
                           id="jira-site-url"
@@ -440,7 +440,7 @@ export function LandingScreen({
                           aria-describedby="jira-site-hint"
                           value={siteUrl}
                           onChange={(e) => setSiteUrl(e.target.value)}
-                          placeholder="modeacorp.atlassian.net"
+                          placeholder="your-company.atlassian.net"
                           className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
                         />
                       </div>
@@ -456,7 +456,7 @@ export function LandingScreen({
                           autoComplete="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="you@modeacorp.com"
+                          placeholder="you@company.com"
                           className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
                         />
                       </div>
@@ -527,7 +527,15 @@ export function LandingScreen({
             />
           </a>
 
-          <nav aria-label="Legal" className="flex items-center gap-5">
+          <nav aria-label="Footer" className="flex items-center gap-5">
+            <a
+              href="https://github.com/DavidBates/Jira-Wrapped"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white"
+            >
+              GitHub
+            </a>
             <a
               href="/privacy"
               onClick={(e) => {

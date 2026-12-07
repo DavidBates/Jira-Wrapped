@@ -456,7 +456,7 @@ export async function handleApiRequest(request: Request, env: WorkerEnv): Promis
 
     if (!normalizedUrl) {
       return jsonResponse(
-        { error: 'Please enter a valid Jira Cloud domain (e.g. modeacorp.atlassian.net).' },
+        { error: 'Please enter a valid Jira Cloud domain (e.g. your-company.atlassian.net).' },
         400,
       );
     }

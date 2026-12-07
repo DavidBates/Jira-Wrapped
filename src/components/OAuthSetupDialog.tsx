@@ -59,7 +59,7 @@ export function OAuthSetupDialog({ open, onClose, redirectUri }: OAuthSetupDialo
 
       <p className="mt-3 text-sm leading-relaxed text-slate-300">
         You only need to register <strong>one</strong> OAuth 2.0 integration in Atlassian — it works across{' '}
-        <code className="rounded bg-white/10 px-1.5 py-0.5 text-sky-300">modeacorp.atlassian.net</code> and any
+        <code className="rounded bg-white/10 px-1.5 py-0.5 text-sky-300">your-company.atlassian.net</code> and any
         other Jira Cloud site without storing any ticket data.
       </p>
 
