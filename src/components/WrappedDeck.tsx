@@ -36,6 +36,7 @@ import {
   type TrackInfo,
 } from '../lib/audioEngine';
 import { buildBanterCards } from '../lib/banterBuilder';
+import { trackEvent } from '../lib/analytics';
 import { buildSummaryText, downloadSummaryCardPng } from '../lib/exportCard';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ConfettiBurst } from './ConfettiBurst';
@@ -148,6 +149,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
   const [explorerOpen, setExplorerOpen] = useState(false);
 
   const userMutedRef = useRef(false);
+  const completedTrackedRef = useRef(false);
   const totalSlides = SLIDE_NAMES.length;
   const banterCards = useMemo(() => buildBanterCards(stats), [stats]);
 
@@ -293,6 +295,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
     const timer = window.setTimeout(() => {
       audioEngine.playSfx(cue.sfx);
       setRevealSyncKey(`reveal-${slideIndex}-${stats.totalTickets}`);
+      if (slideIndex === totalSlides - 1 && !completedTrackedRef.current) {
+        completedTrackedRef.current = true;
+        trackEvent('wrapped_completed', { mode: stats.isDemo ? 'demo' : 'live' });
+      }
     }, REVEAL_SYNC_DELAY_MS);
 
     return () => window.clearTimeout(timer);
@@ -1338,7 +1344,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
 
                   <button
                     type="button"
-                    onClick={() => downloadSummaryCardPng(stats)}
+                    onClick={() => {
+                      trackEvent('card_downloaded', { mode: stats.isDemo ? 'demo' : 'live' });
+                      downloadSummaryCardPng(stats);
+                    }}
                     className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-fuchsia-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110"
                   >
                     <Download className="h-4 w-4" aria-hidden="true" />

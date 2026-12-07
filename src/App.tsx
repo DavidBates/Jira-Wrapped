@@ -4,6 +4,7 @@ import { LegalPage } from './components/LegalPage';
 import { OAuthSetupDialog } from './components/OAuthSetupDialog';
 import { WrappedDeck } from './components/WrappedDeck';
 import { DEMO_USER, generateDemoIssues } from './lib/demoData';
+import { trackEvent } from './lib/analytics';
 import { audioEngine, getTrackForPersona } from './lib/audioEngine';
 import {
   createTokenSession,
@@ -45,8 +46,19 @@ export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
 
   const abortRef = useRef<AbortController | null>(null);
+  const visitTrackedRef = useRef(false);
 
   useEffect(() => {
+    if (!visitTrackedRef.current) {
+      visitTrackedRef.current = true;
+      const cleanPath =
+        window.location.pathname === '/privacy'
+          ? '/privacy'
+          : window.location.pathname === '/terms'
+            ? '/terms'
+            : '/';
+      trackEvent('app_visit', { page_path: cleanPath });
+    }
     const onPopState = () => setPathname(window.location.pathname);
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -130,6 +142,9 @@ export function App() {
 
       const track = getTrackForPersona(computed.persona.id);
       void audioEngine.startMusic(track.url);
+      trackEvent('auth_wrapped_started', {
+        auth_mode: session.mode === 'oauth' ? 'oauth' : 'token',
+      });
       setWrappedStats(computed);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -161,6 +176,7 @@ export function App() {
     });
     const track = getTrackForPersona(computed.persona.id);
     void audioEngine.startMusic(track.url);
+    trackEvent('demo_started', { mode: 'demo' });
     setWrappedStats(computed);
   };
 

@@ -56,11 +56,12 @@ export function LegalPage({ kind, onBack }: LegalPageProps) {
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-bold text-white">3. Read-Only Scopes &amp; Third Parties</h2>
+              <h2 className="text-lg font-bold text-white">3. Read-Only Scopes &amp; Anonymous Funnel Metrics</h2>
               <p className="text-sm leading-relaxed text-slate-300">
                 The app requests only read-only Atlassian permissions (<code>read:jira-work</code>,{' '}
-                <code>read:jira-user</code>, and <code>read:me</code>). Your data is never sold, shared, or
-                forwarded to third-party services outside Atlassian&rsquo;s APIs.
+                <code>read:jira-user</code>, and <code>read:me</code>). We only emit coarse, zero-PII funnel
+                events (page visit, demo start, authenticated start, completion, and PNG card download) via
+                Google Tag Manager—never emails, account IDs, Jira domains, or ticket data.
               </p>
             </section>
           </article>
