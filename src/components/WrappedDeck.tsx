@@ -655,7 +655,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
 
               {stats.truncatedAtLimit && (
                 <p className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-                  Showing your most recent 10,000 updated tickets from this window for fast in-browser analysis.
+                  Showing your most recent 25,000 updated tickets from this window for fast in-browser analysis.
                 </p>
               )}
 

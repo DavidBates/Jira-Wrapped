@@ -16,10 +16,12 @@ interface LandingScreenProps {
   session: SessionState;
   timeframe: TimeframeOption;
   timeframeOptions: TimeframeOption[];
+  includeWatched: boolean;
   authError: string | null;
   loadingState: { active: boolean; loadedCount: number; page: number } | null;
   errorMessage: string | null;
   onChangeTimeframe: (tf: TimeframeOption) => void;
+  onChangeIncludeWatched: (include: boolean) => void;
   onSelectSite: (siteId: string) => Promise<void>;
   onTokenConnect: (input: { siteUrl: string; email: string; apiToken: string }) => Promise<void>;
   onGenerateWrapped: () => Promise<void>;
@@ -45,10 +47,12 @@ export function LandingScreen({
   session,
   timeframe,
   timeframeOptions,
+  includeWatched,
   authError,
   loadingState,
   errorMessage,
   onChangeTimeframe,
+  onChangeIncludeWatched,
   onSelectSite,
   onTokenConnect,
   onGenerateWrapped,
@@ -309,6 +313,26 @@ export function LandingScreen({
                         );
                       })}
                     </select>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-slate-950/60 p-3">
+                    <input
+                      id="include-watched"
+                      type="checkbox"
+                      checked={includeWatched}
+                      onChange={(e) => onChangeIncludeWatched(e.target.checked)}
+                      aria-describedby="include-watched-hint"
+                      className="mt-0.5 h-4 w-4 rounded border-white/25 bg-slate-900 text-sky-400 focus:ring-sky-400"
+                    />
+                    <div className="text-xs">
+                      <label htmlFor="include-watched" className="font-semibold text-slate-200">
+                        Include watched tickets
+                      </label>
+                      <p id="include-watched-hint" className="mt-0.5 text-[11px] text-slate-400">
+                        Uncheck for faster scans (assigned &amp; created only) if you&rsquo;re auto-watched on
+                        high-volume boards.
+                      </p>
+                    </div>
                   </div>
 
                   <button

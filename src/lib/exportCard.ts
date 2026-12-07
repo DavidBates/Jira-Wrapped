@@ -123,7 +123,10 @@ export function downloadSummaryCardPng(stats: WrappedStats): void {
     ctx.fillText(card.label, x + 34, y + 54);
 
     ctx.fillStyle = card.color;
-    ctx.font = '800 84px system-ui, -apple-system, sans-serif';
+    ctx.font =
+      card.value.length >= 6
+        ? '800 68px system-ui, -apple-system, sans-serif'
+        : '800 84px system-ui, -apple-system, sans-serif';
     ctx.fillText(card.value, x + 34, y + 150);
 
     ctx.fillStyle = '#e2e8f0';

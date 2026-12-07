@@ -34,6 +34,7 @@ export function App() {
   });
   const [session, setSession] = useState<SessionState>({ authenticated: false });
   const [timeframe, setTimeframe] = useState<TimeframeOption>(timeframeOptions[0]);
+  const [includeWatched, setIncludeWatched] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loadingState, setLoadingState] = useState<{
@@ -125,6 +126,7 @@ export function App() {
           setLoadingState({ active: true, loadedCount, page });
         },
         controller.signal,
+        includeWatched,
       );
 
       const activeSite =
@@ -221,6 +223,8 @@ export function App() {
           loadingState={loadingState}
           errorMessage={errorMessage}
           onChangeTimeframe={setTimeframe}
+          includeWatched={includeWatched}
+          onChangeIncludeWatched={setIncludeWatched}
           onSelectSite={handleSelectSite}
           onTokenConnect={handleTokenConnect}
           onGenerateWrapped={handleGenerateWrapped}

@@ -6,7 +6,7 @@ import type {
   TimeframeOption,
 } from '../types/jira';
 
-const MAX_ISSUES_CAP = 10000;
+const MAX_ISSUES_CAP = 25000;
 const MAX_PAGE_RETRIES = 3;
 
 function compactPerson(person: JiraPersonField | null | undefined): JiraPersonField | null | undefined {
@@ -125,9 +125,13 @@ export async function logoutSession(): Promise<void> {
   await fetch('/api/auth/logout', { method: 'POST' });
 }
 
-export function buildJqlForTimeframe(timeframe: TimeframeOption): string {
-  const involvement =
-    '(assignee = currentUser() OR reporter = currentUser() OR creator = currentUser() OR watcher = currentUser())';
+export function buildJqlForTimeframe(
+  timeframe: TimeframeOption,
+  includeWatched = true,
+): string {
+  const involvement = includeWatched
+    ? '(assignee = currentUser() OR reporter = currentUser() OR creator = currentUser() OR watcher = currentUser())'
+    : '(assignee = currentUser() OR reporter = currentUser() OR creator = currentUser())';
 
   if (timeframe.kind === 'rolling_year') {
     return `${involvement} AND updated >= -365d ORDER BY updated DESC`;
@@ -142,8 +146,9 @@ export async function fetchAllInvolvedIssues(
   timeframe: TimeframeOption,
   onProgress: (loadedCount: number, page: number) => void,
   signal?: AbortSignal,
+  includeWatched = true,
 ): Promise<{ issues: JiraIssue[]; truncatedAtLimit: boolean }> {
-  const jql = buildJqlForTimeframe(timeframe);
+  const jql = buildJqlForTimeframe(timeframe, includeWatched);
   const issues: JiraIssue[] = [];
   let nextPageToken: string | null = null;
   let page = 0;
