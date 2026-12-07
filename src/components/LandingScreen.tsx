@@ -480,30 +480,52 @@ export function LandingScreen({
         </div>
       </main>
 
-      <footer className="relative z-10 mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 border-t border-white/10 px-6 py-6 text-xs text-slate-400">
-        <span>Jira Wrapped &bull; Zero ticket data stored</span>
-        <nav aria-label="Legal" className="flex items-center gap-5">
+      <footer className="relative z-10 mx-auto max-w-5xl border-t border-white/10 px-6 py-8 text-xs text-slate-400">
+        <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
+          <span>Jira Wrapped &bull; Zero ticket data stored</span>
+
           <a
-            href="/privacy"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateLegal('privacy');
-            }}
-            className="hover:text-white"
+            href="https://social.magician.dev/?utmsrc=jira-wrapped"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Made by a modern magician"
+            aria-label="Made by a modern magician"
+            className="group relative flex flex-col items-center gap-1.5 text-slate-400 transition hover:text-white focus-visible:text-white"
           >
-            Privacy Policy
+            <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg border border-white/15 bg-slate-900/95 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+              Made by a modern magician
+            </span>
+            <span className="text-[11px] font-medium tracking-wide">Made by</span>
+            <img
+              src="/mm_logo.png"
+              alt=""
+              className="h-12 w-auto rounded-lg object-contain transition-transform duration-200 group-hover:scale-105"
+            />
           </a>
-          <a
-            href="/terms"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateLegal('terms');
-            }}
-            className="hover:text-white"
-          >
-            Terms of Service
-          </a>
-        </nav>
+
+          <nav aria-label="Legal" className="flex items-center gap-5">
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateLegal('privacy');
+              }}
+              className="hover:text-white"
+            >
+              Privacy Policy
+            </a>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateLegal('terms');
+              }}
+              className="hover:text-white"
+            >
+              Terms of Service
+            </a>
+          </nav>
+        </div>
       </footer>
     </div>
   );
