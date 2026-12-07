@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Award,
@@ -15,15 +15,29 @@ import {
   Home,
   LogOut,
   MessageSquareText,
+  Music,
   Pause,
   Play,
   RotateCcw,
+  SkipForward,
+  Sparkles,
   Table2,
+  Upload,
   Users,
+  Volume2,
+  VolumeX,
   Zap,
 } from 'lucide-react';
-import type { WrappedStats } from '../types/jira';
+import type { UnlockedBadge, WrappedStats } from '../types/jira';
+import {
+  audioEngine,
+  getTrackForPersona,
+  TRACK_CATALOG,
+  type TrackInfo,
+} from '../lib/audioEngine';
 import { buildSummaryText, downloadSummaryCardPng } from '../lib/exportCard';
+import { AnimatedNumber } from './AnimatedNumber';
+import { ConfettiBurst } from './ConfettiBurst';
 import { TicketExplorerDialog } from './TicketExplorerDialog';
 
 interface WrappedDeckProps {
@@ -54,20 +68,128 @@ const SLIDE_BACKGROUNDS = [
   'from-slate-950 via-indigo-950 to-slate-950',
 ];
 
+const BADGE_STYLES: Record<UnlockedBadge['tone'], string> = {
+  sky: 'border-sky-400/30 bg-sky-500/15 text-sky-200',
+  emerald: 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200',
+  amber: 'border-amber-400/30 bg-amber-500/15 text-amber-200',
+  fuchsia: 'border-fuchsia-400/30 bg-fuchsia-500/15 text-fuchsia-200',
+  rose: 'border-rose-400/30 bg-rose-500/15 text-rose-200',
+  violet: 'border-violet-400/30 bg-violet-500/15 text-violet-200',
+};
+
 const AUTO_ADVANCE_MS = 8500;
 
 export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
   const [slideIndex, setSlideIndex] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [musicOn, setMusicOn] = useState(false);
+  const [musicMode, setMusicMode] = useState<'none' | 'file' | 'synth'>('none');
+  const [activeTrack, setActiveTrack] = useState<TrackInfo>(() =>
+    getTrackForPersona(stats.persona.id),
+  );
+  const [customTrackName, setCustomTrackName] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [explorerOpen, setExplorerOpen] = useState(false);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const userMutedRef = useRef(false);
   const totalSlides = SLIDE_NAMES.length;
+
+  useEffect(() => {
+    const initialTrack = getTrackForPersona(stats.persona.id);
+    setActiveTrack(initialTrack);
+    setCustomTrackName(null);
+    userMutedRef.current = false;
+
+    let cancelled = false;
+    let cleanupGesture: (() => void) | null = null;
+
+    const tryAutoStart = async () => {
+      if (cancelled || userMutedRef.current) return;
+      const mode = await audioEngine.startMusic(initialTrack.url);
+      if (cancelled || userMutedRef.current) {
+        audioEngine.stopMusic();
+        return;
+      }
+      if (mode === 'blocked') {
+        const resumeOnGesture = (ev: Event) => {
+          const target = ev.target as HTMLElement | null;
+          if (target?.closest('[data-music-control="true"]')) return;
+          cleanupGesture?.();
+          cleanupGesture = null;
+          void tryAutoStart();
+        };
+        window.addEventListener('pointerdown', resumeOnGesture);
+        window.addEventListener('keydown', resumeOnGesture, { once: true });
+        cleanupGesture = () => {
+          window.removeEventListener('pointerdown', resumeOnGesture);
+          window.removeEventListener('keydown', resumeOnGesture);
+        };
+        return;
+      }
+      setMusicOn(true);
+      setMusicMode(mode);
+    };
+
+    void tryAutoStart();
+
+    return () => {
+      cancelled = true;
+      cleanupGesture?.();
+    };
+  }, [stats.persona.id]);
+
+  useEffect(() => {
+    return () => {
+      audioEngine.dispose();
+    };
+  }, []);
+
+  const toggleMusic = async () => {
+    if (musicOn) {
+      userMutedRef.current = true;
+      audioEngine.stopMusic();
+      setMusicOn(false);
+      setMusicMode('none');
+    } else {
+      userMutedRef.current = false;
+      const mode = await audioEngine.startMusic(customTrackName ? undefined : activeTrack.url);
+      if (mode !== 'blocked') {
+        setMusicOn(true);
+        setMusicMode(mode);
+      }
+    }
+  };
+
+  const cycleTrack = async () => {
+    userMutedRef.current = false;
+    const idx = TRACK_CATALOG.findIndex((t) => t.id === activeTrack.id);
+    const nextTrack = TRACK_CATALOG[(idx + 1) % TRACK_CATALOG.length];
+    setActiveTrack(nextTrack);
+    setCustomTrackName(null);
+    const mode = await audioEngine.startMusic(nextTrack.url);
+    if (mode !== 'blocked') {
+      setMusicOn(true);
+      setMusicMode(mode);
+    }
+  };
+
+  const handleUploadTrack = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    userMutedRef.current = false;
+    await audioEngine.loadCustomFile(file);
+    setCustomTrackName(file.name.replace(/\.[^/.]+$/, ''));
+    setMusicOn(true);
+    setMusicMode('file');
+  };
 
   const goToSlide = useCallback(
     (nextIdx: number) => {
       const clamped = Math.max(0, Math.min(totalSlides - 1, nextIdx));
       if (clamped === slideIndex) return;
+
+      audioEngine.playSlideCue(clamped === totalSlides - 1);
 
       const direction = clamped > slideIndex ? 'forward' : 'backward';
       const applyUpdate = () => {
@@ -157,15 +279,27 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
     ...stats.monthlyActivity.map((m) => Math.max(m.touched, m.created, m.closed)),
   );
   const maxWeekdayCount = Math.max(1, ...stats.weekdayDistribution.map((w) => w.count));
-
   const slowBurnTicket = stats.longestOpen || stats.longestLifecycle;
 
   return (
     <div
-      className={`relative flex min-h-screen flex-col bg-gradient-to-br ${SLIDE_BACKGROUNDS[slideIndex]} text-slate-50 transition-colors duration-500`}
+      className={`relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br ${SLIDE_BACKGROUNDS[slideIndex]} text-slate-50 transition-colors duration-700`}
     >
+      {/* Ambient floating gradient orbs */}
+      <div
+        aria-hidden="true"
+        className="orb-motion pointer-events-none fixed -top-32 -left-24 h-96 w-96 rounded-full bg-fuchsia-500/15 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="orb-motion pointer-events-none fixed -right-24 -bottom-32 h-[28rem] w-[28rem] rounded-full bg-sky-500/15 blur-3xl"
+      />
+
+      {/* Confetti celebration on Finale Summary Card */}
+      {slideIndex === totalSlides - 1 && <ConfettiBurst triggerKey={`finale-${stats.user.accountId}`} />}
+
       {/* Top Story Bar & Controls */}
-      <header className="mx-auto w-full max-w-5xl px-4 pt-5 sm:px-6">
+      <header className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-5 sm:px-6">
         {/* Progress Segments */}
         <nav aria-label="Presentation slides" className="grid grid-cols-8 gap-1.5">
           {SLIDE_NAMES.map((name, idx) => {
@@ -181,7 +315,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                 className="group py-2 focus:outline-none"
               >
                 <span
-                  className={`block h-1.5 w-full rounded-full transition-all ${
+                  className={`block h-1.5 w-full rounded-full transition-all duration-300 ${
                     active
                       ? 'bg-white shadow-sm shadow-white/50'
                       : past
@@ -206,7 +340,77 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Music Toggle + Track Name + Equalizer */}
+            <div
+              data-music-control="true"
+              className="inline-flex items-center overflow-hidden rounded-xl border border-white/15 bg-white/5"
+            >
+              <button
+                type="button"
+                onClick={toggleMusic}
+                aria-label={musicOn ? 'Mute soundtrack' : `Play ${customTrackName || activeTrack.title}`}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium transition ${
+                  musicOn
+                    ? 'bg-fuchsia-500/20 text-fuchsia-100'
+                    : 'text-slate-200 hover:bg-white/10'
+                }`}
+              >
+                {musicOn ? (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5 text-fuchsia-300" aria-hidden="true" />
+                    <span className="max-w-[9rem] truncate">
+                      {musicMode === 'synth' ? 'Synth Fallback' : customTrackName || activeTrack.title}
+                    </span>
+                    <span className="flex h-3 items-end gap-0.5" aria-hidden="true">
+                      <span className="eq-bar w-0.5 rounded-full bg-fuchsia-300" style={{ height: '100%' }} />
+                      <span
+                        className="eq-bar w-0.5 rounded-full bg-sky-300"
+                        style={{ height: '100%', animationDelay: '180ms' }}
+                      />
+                      <span
+                        className="eq-bar w-0.5 rounded-full bg-emerald-300"
+                        style={{ height: '100%', animationDelay: '340ms' }}
+                      />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <VolumeX className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span className="max-w-[9rem] truncate">{activeTrack.title}</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={cycleTrack}
+                title="Switch chillhop track"
+                aria-label="Next soundtrack"
+                className="border-l border-white/15 px-2 py-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Optional local ElevenLabs MP3 preview */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="audio/*"
+              onChange={handleUploadTrack}
+              className="visually-hidden"
+              aria-label="Preview custom audio track"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              title="Preview your ElevenLabs MP3/WAV track in memory"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+            >
+              <Upload className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+              <span className="hidden sm:inline">Load MP3</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setAutoPlay((p) => !p)}
@@ -250,41 +454,55 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
       </header>
 
       {/* Main Slide Stage */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-8 sm:px-6">
+      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-8 sm:px-6">
         <div
           key={slideIndex}
-          className="slide-stage rounded-3xl border border-white/15 bg-slate-950/45 p-6 shadow-2xl backdrop-blur-xl sm:p-10"
+          className="slide-stage rounded-3xl border border-white/15 bg-slate-950/50 p-6 shadow-2xl backdrop-blur-xl sm:p-10"
         >
           {/* Slide 1: Persona & Welcome */}
           {slideIndex === 0 && (
             <div className="flex flex-col items-start gap-6">
-              <div className="flex items-center gap-4">
-                {stats.user.avatarUrl ? (
-                  <img
-                    src={stats.user.avatarUrl}
-                    alt=""
-                    className="h-16 w-16 rounded-2xl border border-white/20 object-cover"
-                  />
-                ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-fuchsia-500 text-xl font-extrabold text-white">
-                    {stats.user.displayName.slice(0, 2).toUpperCase()}
+              <div className="anim-reveal flex w-full flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  {stats.user.avatarUrl ? (
+                    <img
+                      src={stats.user.avatarUrl}
+                      alt=""
+                      className="h-16 w-16 rounded-2xl border border-white/20 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-fuchsia-500 text-xl font-extrabold text-white shadow-lg shadow-fuchsia-500/20">
+                      {stats.user.displayName.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-xs font-bold tracking-widest text-sky-400 uppercase">
+                      {stats.timeframeLabel} &bull; {stats.persona.archetype} Archetype
+                    </p>
+                    <p className="text-xl font-bold text-white">{stats.user.displayName}</p>
                   </div>
-                )}
-                <div>
-                  <p className="text-xs font-bold tracking-widest text-sky-400 uppercase">
-                    {stats.timeframeLabel}
-                  </p>
-                  <p className="text-xl font-bold text-white">{stats.user.displayName}</p>
                 </div>
+
+                {!musicOn && (
+                  <button
+                    type="button"
+                    onClick={toggleMusic}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-400/30 bg-fuchsia-500/15 px-4 py-2 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/25"
+                  >
+                    <Music className="h-3.5 w-3.5" aria-hidden="true" />
+                    Play &ldquo;{activeTrack.title}&rdquo;
+                  </button>
+                )}
               </div>
 
-              <div>
+              <div className="anim-reveal" style={{ animationDelay: '90ms' }}>
                 <p className="text-sm font-semibold text-fuchsia-300">
-                  You were involved in {stats.totalTickets} Jira tickets across {stats.projects.length}{' '}
-                  {stats.projects.length === 1 ? 'project' : 'projects'}.
+                  You touched <AnimatedNumber value={stats.totalTickets} /> Jira tickets across{' '}
+                  {stats.projects.length} {stats.projects.length === 1 ? 'project' : 'projects'}.
                 </p>
-                <h1 className="mt-3 text-4xl font-black tracking-tight text-white sm:text-6xl">
-                  {stats.persona.title}
+                <h1 className="mt-3 flex flex-wrap items-center gap-3 text-4xl font-black tracking-tight text-white sm:text-6xl">
+                  <span aria-hidden="true">{stats.persona.emoji}</span>
+                  <span>{stats.persona.title}</span>
                 </h1>
                 <p
                   className={`mt-3 inline-block bg-gradient-to-r ${stats.persona.accentGradient} bg-clip-text text-xl font-bold text-transparent sm:text-2xl`}
@@ -296,6 +514,20 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                 </p>
               </div>
 
+              {stats.badges.length > 0 && (
+                <div className="anim-reveal flex flex-wrap gap-2" style={{ animationDelay: '180ms' }}>
+                  {stats.badges.map((badge) => (
+                    <span
+                      key={badge.id}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${BADGE_STYLES[badge.tone]}`}
+                    >
+                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      {badge.title}
+                    </span>
+                  ))}
+                </div>
+              )}
+
               {stats.truncatedAtLimit && (
                 <p className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
                   Showing your most recent 2,000 updated tickets from this window for fast in-browser analysis.
@@ -303,18 +535,22 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               )}
 
               <div className="grid w-full gap-4 pt-2 sm:grid-cols-3">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                  <p className="text-xs text-slate-400">Assigned to you</p>
-                  <p className="mt-1 text-3xl font-extrabold text-white">{stats.assignedCount}</p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                  <p className="text-xs text-slate-400">Reported / Created</p>
-                  <p className="mt-1 text-3xl font-extrabold text-white">{stats.reportedCount}</p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                  <p className="text-xs text-slate-400">Total comments logged</p>
-                  <p className="mt-1 text-3xl font-extrabold text-white">{stats.totalComments}</p>
-                </div>
+                {[
+                  ['Assigned to you', stats.assignedCount],
+                  ['Reported / Created', stats.reportedCount],
+                  ['Total comments logged', stats.totalComments],
+                ].map(([label, val], idx) => (
+                  <div
+                    key={String(label)}
+                    className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                    style={{ animationDelay: `${220 + idx * 90}ms` }}
+                  >
+                    <p className="text-xs text-slate-400">{label}</p>
+                    <p className="mt-1 text-3xl font-extrabold text-white">
+                      <AnimatedNumber value={Number(val)} />
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -322,64 +558,91 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
           {/* Slide 2: Tickets Closed & Velocity */}
           {slideIndex === 1 && (
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold tracking-wider text-emerald-300 uppercase">
+              <div className="anim-reveal inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold tracking-wider text-emerald-300 uppercase">
                 <Zap className="h-3.5 w-3.5" aria-hidden="true" />
                 Closure &amp; Velocity
               </div>
 
-              <h1 className="mt-4 text-5xl font-black tracking-tight text-white sm:text-7xl">
-                {stats.closedTickets}{' '}
+              <h1
+                className="anim-reveal mt-4 text-5xl font-black tracking-tight text-white sm:text-7xl"
+                style={{ animationDelay: '70ms' }}
+              >
+                <AnimatedNumber value={stats.closedTickets} />{' '}
                 <span className="text-2xl font-bold text-emerald-300 sm:text-4xl">tickets closed</span>
               </h1>
-              <p className="mt-3 max-w-2xl text-base text-slate-300">
-                Out of {stats.totalTickets} tickets you touched,{' '}
-                <strong className="text-white">{stats.completionRate}%</strong> reached Done ({stats.openTickets}{' '}
-                still active).
+              <p
+                className="anim-reveal mt-3 max-w-2xl text-base text-slate-300"
+                style={{ animationDelay: '130ms' }}
+              >
+                {stats.insights.velocityNote}
               </p>
 
               {/* Progress Bar */}
-              <div className="mt-6">
+              <div className="anim-reveal mt-6" style={{ animationDelay: '180ms' }}>
                 <div className="flex justify-between text-xs font-semibold text-slate-300">
                   <span>Completion Rate</span>
-                  <span>{stats.completionRate}%</span>
+                  <span>
+                    <AnimatedNumber value={stats.completionRate} suffix="%" />
+                  </span>
                 </div>
                 <div className="mt-2 h-3.5 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300"
-                    style={{ width: `${stats.completionRate}%` }}
+                    className="anim-bar-x h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300"
+                    style={{ width: `${stats.completionRate}%`, animationDelay: '220ms' }}
                   />
                 </div>
               </div>
 
               <div className="mt-8 grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-5"
+                  style={{ animationDelay: '240ms' }}
+                >
                   <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
                     Median Turnaround
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-emerald-300">
-                    {stats.medianDaysToClose !== null ? `${stats.medianDaysToClose}d` : '—'}
+                    {stats.medianDaysToClose !== null ? (
+                      <AnimatedNumber value={stats.medianDaysToClose} decimals={1} suffix="d" />
+                    ) : (
+                      '—'
+                    )}
                   </p>
                   <p className="mt-1 text-xs text-slate-400">Created to resolved</p>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-5"
+                  style={{ animationDelay: '330ms' }}
+                >
                   <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
                     Average Turnaround
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-white">
-                    {stats.avgDaysToClose !== null ? `${stats.avgDaysToClose}d` : '—'}
+                    {stats.avgDaysToClose !== null ? (
+                      <AnimatedNumber value={stats.avgDaysToClose} decimals={1} suffix="d" />
+                    ) : (
+                      '—'
+                    )}
                   </p>
                   <p className="mt-1 text-xs text-slate-400">Across closed tickets</p>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-5"
+                  style={{ animationDelay: '420ms' }}
+                >
                   <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
                     Fastest Ticket Closed
                   </p>
                   {stats.fastestClosed ? (
                     <>
                       <p className="mt-2 text-3xl font-extrabold text-sky-300">
-                        {stats.fastestClosed.daysToClose}d
+                        <AnimatedNumber
+                          value={stats.fastestClosed.daysToClose ?? 0}
+                          decimals={1}
+                          suffix="d"
+                        />
                       </p>
                       <p className="mt-1 truncate text-xs text-slate-300" title={stats.fastestClosed.summary}>
                         <span className="font-mono font-semibold text-sky-200">
@@ -399,24 +662,28 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
           {/* Slide 3: Longest Ticket Open */}
           {slideIndex === 2 && (
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-orange-500/15 px-3 py-1 text-xs font-bold tracking-wider text-orange-300 uppercase">
+              <div className="anim-reveal inline-flex items-center gap-2 rounded-full bg-orange-500/15 px-3 py-1 text-xs font-bold tracking-wider text-orange-300 uppercase">
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                 {stats.longestOpen ? 'Longest Ticket Still Open' : 'Longest Ticket Lifecycle'}
               </div>
 
               {slowBurnTicket ? (
                 <>
-                  <h1 className="mt-4 text-5xl font-black tracking-tight text-white sm:text-7xl">
-                    {slowBurnTicket.ageDays}{' '}
+                  <h1
+                    className="anim-reveal mt-4 text-5xl font-black tracking-tight text-white sm:text-7xl"
+                    style={{ animationDelay: '80ms' }}
+                  >
+                    <AnimatedNumber value={slowBurnTicket.ageDays} />{' '}
                     <span className="text-2xl font-bold text-orange-300 sm:text-4xl">days</span>
                   </h1>
-                  <p className="mt-3 text-base text-slate-300">
-                    {stats.longestOpen
-                      ? 'Your oldest open survivor still hanging on the board.'
-                      : 'You closed every ticket you touched! Here is the marathon ticket that took the longest.'}
+                  <p className="anim-reveal mt-3 text-base text-slate-300" style={{ animationDelay: '140ms' }}>
+                    {stats.insights.slowBurnNote}
                   </p>
 
-                  <div className="mt-7 rounded-3xl border border-orange-400/25 bg-gradient-to-br from-orange-500/10 to-rose-500/10 p-6">
+                  <div
+                    className="anim-pop mt-7 rounded-3xl border border-orange-400/25 bg-gradient-to-br from-orange-500/10 to-rose-500/10 p-6"
+                    style={{ animationDelay: '220ms' }}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <span className="rounded-lg bg-orange-400/20 px-2.5 py-1 font-mono text-sm font-bold text-orange-200">
@@ -464,7 +731,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               ) : (
                 <div className="mt-6">
                   <h1 className="text-4xl font-black text-white">No open backlog found</h1>
-                  <p className="mt-2 text-slate-300">No tickets were available to calculate duration.</p>
+                  <p className="mt-2 text-slate-300">{stats.insights.slowBurnNote}</p>
                 </div>
               )}
             </div>
@@ -473,7 +740,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
           {/* Slide 4: Most Commented & Collaborators */}
           {slideIndex === 3 && (
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-fuchsia-500/15 px-3 py-1 text-xs font-bold tracking-wider text-fuchsia-300 uppercase">
+              <div className="anim-reveal inline-flex items-center gap-2 rounded-full bg-fuchsia-500/15 px-3 py-1 text-xs font-bold tracking-wider text-fuchsia-300 uppercase">
                 <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
                 Discussion Magnet
               </div>
@@ -482,16 +749,24 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                 <div>
                   {stats.mostCommented ? (
                     <>
-                      <h1 className="text-5xl font-black tracking-tight text-white sm:text-6xl">
-                        {stats.mostCommented.commentCount}{' '}
+                      <h1
+                        className="anim-reveal text-5xl font-black tracking-tight text-white sm:text-6xl"
+                        style={{ animationDelay: '70ms' }}
+                      >
+                        <AnimatedNumber value={stats.mostCommented.commentCount} />{' '}
                         <span className="text-2xl font-bold text-fuchsia-300 sm:text-3xl">comments</span>
                       </h1>
-                      <p className="mt-2 text-sm text-slate-300">
-                        Your hottest async thread out of {stats.totalComments} total comments across your
-                        tickets.
+                      <p
+                        className="anim-reveal mt-2 text-sm text-slate-300"
+                        style={{ animationDelay: '130ms' }}
+                      >
+                        {stats.insights.commentNote}
                       </p>
 
-                      <div className="mt-5 rounded-3xl border border-fuchsia-400/25 bg-fuchsia-500/10 p-5">
+                      <div
+                        className="anim-pop mt-5 rounded-3xl border border-fuchsia-400/25 bg-fuchsia-500/10 p-5"
+                        style={{ animationDelay: '200ms' }}
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <span className="rounded-lg bg-fuchsia-400/20 px-2.5 py-1 font-mono text-xs font-bold text-fuchsia-200">
                             {stats.mostCommented.key}
@@ -516,15 +791,18 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                     </>
                   ) : (
                     <>
-                      <h1 className="text-4xl font-black text-white">Quiet Focus</h1>
-                      <p className="mt-2 text-slate-300">
-                        None of your tickets in this window accumulated comments—clean execution, zero bikeshedding.
+                      <h1 className="anim-reveal text-4xl font-black text-white">Quiet Focus</h1>
+                      <p className="anim-reveal mt-2 text-slate-300" style={{ animationDelay: '90ms' }}>
+                        {stats.insights.commentNote}
                       </p>
                     </>
                   )}
                 </div>
 
-                <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+                <div
+                  className="anim-reveal rounded-3xl border border-white/10 bg-white/[0.04] p-5"
+                  style={{ animationDelay: '160ms' }}
+                >
                   <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-300 uppercase">
                     <Users className="h-4 w-4 text-sky-400" aria-hidden="true" />
                     Top Collaborators
@@ -535,7 +813,8 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                       {stats.topCollaborators.map((collab, idx) => (
                         <li
                           key={collab.accountId}
-                          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-950/50 px-3.5 py-2.5"
+                          className="anim-pop flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-950/50 px-3.5 py-2.5"
+                          style={{ animationDelay: `${220 + idx * 75}ms` }}
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <span className="w-4 text-xs font-bold text-slate-500">#{idx + 1}</span>
@@ -573,24 +852,28 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
           {/* Slide 5: Peak Month & Weekday Rhythm */}
           {slideIndex === 4 && (
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-bold tracking-wider text-sky-300 uppercase">
+              <div className="anim-reveal inline-flex items-center gap-2 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-bold tracking-wider text-sky-300 uppercase">
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                 Monthly Rhythm
               </div>
 
-              <h1 className="mt-4 text-4xl font-black tracking-tight text-white sm:text-6xl">
+              <h1
+                className="anim-reveal mt-4 text-4xl font-black tracking-tight text-white sm:text-6xl"
+                style={{ animationDelay: '70ms' }}
+              >
                 {stats.peakMonth ? stats.peakMonth.fullLabel : 'Year Activity'}
               </h1>
-              <p className="mt-2 text-base text-slate-300">
-                {stats.peakMonth
-                  ? `Was your busiest month with ${stats.peakMonth.touched} ticket updates and ${stats.peakMonth.closed} tickets closed.`
-                  : 'Your monthly cadence across the window.'}
+              <p className="anim-reveal mt-2 text-base text-slate-300" style={{ animationDelay: '130ms' }}>
+                {stats.insights.rhythmNote}
               </p>
 
               {/* Monthly Bar Chart */}
-              <figure className="mt-7 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+              <figure
+                className="anim-reveal mt-7 rounded-3xl border border-white/10 bg-white/[0.03] p-5"
+                style={{ animationDelay: '180ms' }}
+              >
                 <div className="flex h-44 items-end gap-2">
-                  {stats.monthlyActivity.map((m) => {
+                  {stats.monthlyActivity.map((m, idx) => {
                     const heightPct = Math.max(8, Math.round((m.touched / maxMonthlyCount) * 100));
                     const isPeak = stats.peakMonth?.key === m.key && m.touched > 0;
                     return (
@@ -598,12 +881,15 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                         <span className="font-mono text-[11px] text-slate-400">{m.touched}</span>
                         <div className="flex h-32 w-full items-end">
                           <div
-                            className={`w-full rounded-t-lg transition-all ${
+                            className={`anim-bar-y w-full rounded-t-lg transition-colors ${
                               isPeak
-                                ? 'bg-gradient-to-t from-sky-400 to-fuchsia-400'
+                                ? 'bg-gradient-to-t from-sky-400 to-fuchsia-400 shadow-lg shadow-fuchsia-500/20'
                                 : 'bg-sky-500/45 hover:bg-sky-400/70'
                             }`}
-                            style={{ height: `${heightPct}%` }}
+                            style={{
+                              height: `${heightPct}%`,
+                              animationDelay: `${200 + idx * 35}ms`,
+                            }}
                             title={`${m.fullLabel}: ${m.touched} updated, ${m.closed} closed`}
                           />
                         </div>
@@ -619,18 +905,24 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               </figure>
 
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                  style={{ animationDelay: '300ms' }}
+                >
                   <p className="text-xs font-semibold text-slate-400 uppercase">Busiest Day of Week</p>
                   <p className="mt-1 text-2xl font-extrabold text-sky-300">{stats.busiestWeekday.day}</p>
                   <div className="mt-3 flex items-end gap-1.5">
-                    {stats.weekdayDistribution.map((w) => (
+                    {stats.weekdayDistribution.map((w, idx) => (
                       <div key={w.day} className="flex flex-1 flex-col items-center gap-1">
                         <div className="flex h-8 w-full items-end">
                           <div
-                            className={`w-full rounded-t ${
+                            className={`anim-bar-y w-full rounded-t ${
                               w.day === stats.busiestWeekday.day ? 'bg-sky-400' : 'bg-white/20'
                             }`}
-                            style={{ height: `${Math.max(15, Math.round((w.count / maxWeekdayCount) * 100))}%` }}
+                            style={{
+                              height: `${Math.max(15, Math.round((w.count / maxWeekdayCount) * 100))}%`,
+                              animationDelay: `${340 + idx * 35}ms`,
+                            }}
                           />
                         </div>
                         <span className="text-[10px] text-slate-400">{w.short}</span>
@@ -639,7 +931,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                  style={{ animationDelay: '380ms' }}
+                >
                   <p className="text-xs font-semibold text-slate-400 uppercase">Clock Signature</p>
                   <p className="mt-1 text-2xl font-extrabold text-white">{stats.timeStyle.label}</p>
                   <p className="mt-2 text-sm text-slate-300">{stats.timeStyle.detail}</p>
@@ -651,24 +946,33 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
           {/* Slide 6: Projects & Issue Type Mix */}
           {slideIndex === 5 && (
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-1 text-xs font-bold tracking-wider text-violet-300 uppercase">
+              <div className="anim-reveal inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-1 text-xs font-bold tracking-wider text-violet-300 uppercase">
                 <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
                 Projects &amp; Ticket Mix
               </div>
 
-              <h1 className="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
+              <h1
+                className="anim-reveal mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl"
+                style={{ animationDelay: '70ms' }}
+              >
                 {stats.projects[0]
                   ? `Home Base: ${stats.projects[0].name}`
                   : 'Your Project Footprint'}
               </h1>
+              <p className="anim-reveal mt-2 text-sm text-slate-300" style={{ animationDelay: '130ms' }}>
+                {stats.insights.footprintNote}
+              </p>
 
-              <div className="mt-7 grid gap-6 md:grid-cols-2">
-                <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+              <div className="mt-6 grid gap-6 md:grid-cols-2">
+                <div
+                  className="anim-pop rounded-3xl border border-white/10 bg-white/[0.04] p-5"
+                  style={{ animationDelay: '180ms' }}
+                >
                   <h2 className="text-sm font-bold tracking-wider text-slate-300 uppercase">
                     Top Projects
                   </h2>
                   <ul className="mt-4 space-y-3.5">
-                    {stats.projects.slice(0, 5).map((proj) => (
+                    {stats.projects.slice(0, 5).map((proj, idx) => (
                       <li key={proj.name}>
                         <div className="flex justify-between text-sm">
                           <span className="font-semibold text-white">
@@ -683,8 +987,8 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                         </div>
                         <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400"
-                            style={{ width: `${proj.percent}%` }}
+                            className="anim-bar-x h-full rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400"
+                            style={{ width: `${proj.percent}%`, animationDelay: `${220 + idx * 70}ms` }}
                           />
                         </div>
                       </li>
@@ -693,7 +997,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                 </div>
 
                 <div className="space-y-5">
-                  <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+                  <div
+                    className="anim-pop rounded-3xl border border-white/10 bg-white/[0.04] p-5"
+                    style={{ animationDelay: '240ms' }}
+                  >
                     <h2 className="text-sm font-bold tracking-wider text-slate-300 uppercase">
                       Issue Types
                     </h2>
@@ -709,7 +1016,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                     </ul>
                   </div>
 
-                  <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+                  <div
+                    className="anim-pop rounded-3xl border border-white/10 bg-white/[0.04] p-5"
+                    style={{ animationDelay: '320ms' }}
+                  >
                     <h2 className="text-sm font-bold tracking-wider text-slate-300 uppercase">
                       Priority Breakdown
                     </h2>
@@ -732,22 +1042,49 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
           {/* Slide 7: Milestones & Records */}
           {slideIndex === 6 && (
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold tracking-wider text-amber-300 uppercase">
+              <div className="anim-reveal inline-flex items-center gap-2 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold tracking-wider text-amber-300 uppercase">
                 <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                Records &amp; Signatures
+                Records &amp; Unlocked Badges
               </div>
 
-              <h1 className="mt-4 text-4xl font-black tracking-tight text-white sm:text-6xl">
-                {stats.peakDay ? `${stats.peakDay.count} tickets in a day` : 'Your Milestones'}
+              <h1
+                className="anim-reveal mt-4 text-4xl font-black tracking-tight text-white sm:text-6xl"
+                style={{ animationDelay: '70ms' }}
+              >
+                {stats.peakDay ? (
+                  <>
+                    <AnimatedNumber value={stats.peakDay.count} /> tickets in a day
+                  </>
+                ) : (
+                  'Your Milestones'
+                )}
               </h1>
-              <p className="mt-2 text-base text-slate-300">
+              <p className="anim-reveal mt-2 text-base text-slate-300" style={{ animationDelay: '130ms' }}>
                 {stats.peakDay
                   ? `Your biggest single-day Jira burst landed on ${stats.peakDay.dateLabel}.`
                   : 'Highlights from across your tickets.'}
               </p>
 
-              <div className="mt-7 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+              {stats.badges.length > 0 && (
+                <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {stats.badges.map((badge, idx) => (
+                    <div
+                      key={badge.id}
+                      className={`anim-pop rounded-2xl border p-4 ${BADGE_STYLES[badge.tone]}`}
+                      style={{ animationDelay: `${180 + idx * 75}ms` }}
+                    >
+                      <p className="text-sm font-bold text-white">{badge.title}</p>
+                      <p className="mt-1 text-xs opacity-90">{badge.subtitle}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <div
+                  className="anim-pop rounded-3xl border border-white/10 bg-white/[0.04] p-5"
+                  style={{ animationDelay: '280ms' }}
+                >
                   <p className="text-xs font-semibold text-slate-400 uppercase">Your Top Labels</p>
                   {stats.topLabels.length > 0 ? (
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -765,7 +1102,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
                   )}
                 </div>
 
-                <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+                <div
+                  className="anim-pop rounded-3xl border border-white/10 bg-white/[0.04] p-5"
+                  style={{ animationDelay: '360ms' }}
+                >
                   <p className="text-xs font-semibold text-slate-400 uppercase">Ownership Split</p>
                   <div className="mt-4 space-y-2 text-sm text-slate-200">
                     <p className="flex justify-between">
@@ -789,14 +1129,14 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
           {/* Slide 8: Shareable Bento Summary */}
           {slideIndex === 7 && (
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="anim-reveal flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold tracking-wider text-indigo-200 uppercase">
                     <Award className="h-3.5 w-3.5" aria-hidden="true" />
                     Your {stats.timeframeLabel} Summary
                   </div>
                   <h1 className="mt-3 text-3xl font-black tracking-tight text-white sm:text-5xl">
-                    {stats.user.displayName} &bull; {stats.persona.title}
+                    {stats.user.displayName} &bull; {stats.persona.emoji} {stats.persona.title}
                   </h1>
                 </div>
 
@@ -831,27 +1171,45 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               </div>
 
               <div className="mt-6 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                  style={{ animationDelay: '90ms' }}
+                >
                   <p className="text-xs text-slate-400">Tickets Involved</p>
-                  <p className="mt-1 text-3xl font-black text-sky-300">{stats.totalTickets}</p>
+                  <p className="mt-1 text-3xl font-black text-sky-300">
+                    <AnimatedNumber value={stats.totalTickets} />
+                  </p>
                   <p className="mt-1 text-xs text-slate-400">{stats.projects.length} projects</p>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                  style={{ animationDelay: '160ms' }}
+                >
                   <p className="text-xs text-slate-400">Tickets Closed</p>
-                  <p className="mt-1 text-3xl font-black text-emerald-300">{stats.closedTickets}</p>
+                  <p className="mt-1 text-3xl font-black text-emerald-300">
+                    <AnimatedNumber value={stats.closedTickets} />
+                  </p>
                   <p className="mt-1 text-xs text-slate-400">{stats.completionRate}% close rate</p>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                  style={{ animationDelay: '230ms' }}
+                >
                   <p className="text-xs text-slate-400">Longest Open</p>
                   <p className="mt-1 text-3xl font-black text-orange-300">
-                    {slowBurnTicket ? `${slowBurnTicket.ageDays}d` : '—'}
+                    {slowBurnTicket ? <AnimatedNumber value={slowBurnTicket.ageDays} suffix="d" /> : '—'}
                   </p>
                   <p className="mt-1 truncate text-xs text-slate-400">{slowBurnTicket?.key || 'None'}</p>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <div
+                  className="anim-pop rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                  style={{ animationDelay: '300ms' }}
+                >
                   <p className="text-xs text-slate-400">Most Commented</p>
                   <p className="mt-1 text-3xl font-black text-fuchsia-300">
-                    {stats.mostCommented ? stats.mostCommented.commentCount : stats.totalComments}
+                    <AnimatedNumber
+                      value={stats.mostCommented ? stats.mostCommented.commentCount : stats.totalComments}
+                    />
                   </p>
                   <p className="mt-1 truncate text-xs text-slate-400">
                     {stats.mostCommented ? stats.mostCommented.key : 'Total comments'}
@@ -860,19 +1218,28 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
               </div>
 
               <div className="mt-4 grid gap-3.5 sm:grid-cols-3">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                <div
+                  className="anim-reveal rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+                  style={{ animationDelay: '340ms' }}
+                >
                   <p className="text-xs text-slate-400">Median Close Speed</p>
                   <p className="mt-1 text-lg font-bold text-white">
                     {stats.medianDaysToClose !== null ? `${stats.medianDaysToClose} days` : '—'}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                <div
+                  className="anim-reveal rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+                  style={{ animationDelay: '390ms' }}
+                >
                   <p className="text-xs text-slate-400">Peak Month</p>
                   <p className="mt-1 text-lg font-bold text-white">
                     {stats.peakMonth ? stats.peakMonth.fullLabel : '—'}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                <div
+                  className="anim-reveal rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+                  style={{ animationDelay: '440ms' }}
+                >
                   <p className="text-xs text-slate-400">Top Collaborator</p>
                   <p className="mt-1 truncate text-lg font-bold text-white">
                     {stats.topCollaborators[0]?.displayName || 'Solo builder'}
@@ -893,7 +1260,10 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
 
                   <button
                     type="button"
-                    onClick={() => goToSlide(0)}
+                    onClick={() => {
+                      setAutoPlay(true);
+                      goToSlide(0);
+                    }}
                     className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-100 transition hover:bg-white/10"
                   >
                     <RotateCcw className="h-4 w-4 text-fuchsia-400" aria-hidden="true" />
@@ -911,7 +1281,7 @@ export function WrappedDeck({ stats, onBackHome, onLogout }: WrappedDeckProps) {
       </main>
 
       {/* Bottom Prev / Next Navigation */}
-      <footer className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 pb-6 sm:px-6">
+      <footer className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-4 pb-6 sm:px-6">
         <button
           type="button"
           onClick={() => goToSlide(slideIndex - 1)}

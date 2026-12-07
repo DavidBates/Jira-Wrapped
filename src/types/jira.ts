@@ -121,10 +121,28 @@ export interface CategoryStat {
 }
 
 export interface PersonaResult {
+  id: string;
   title: string;
+  emoji: string;
   tagline: string;
   description: string;
   accentGradient: string;
+  archetype: 'Builder' | 'Triage' | 'Closer' | 'Connector' | 'Explorer';
+}
+
+export interface UnlockedBadge {
+  id: string;
+  title: string;
+  subtitle: string;
+  tone: 'sky' | 'emerald' | 'amber' | 'fuchsia' | 'rose' | 'violet';
+}
+
+export interface DynamicInsights {
+  velocityNote: string;
+  slowBurnNote: string;
+  commentNote: string;
+  rhythmNote: string;
+  footprintNote: string;
 }
 
 export interface WrappedStats {
@@ -154,11 +172,13 @@ export interface WrappedStats {
   busiestWeekday: { day: string; count: number };
   weekdayDistribution: Array<{ day: string; short: string; count: number }>;
   peakDay: { dateLabel: string; count: number } | null;
-  timeStyle: { label: string; detail: string };
+  timeStyle: { label: string; detail: string; bucket: 'morning' | 'workday' | 'evening' };
   projects: CategoryStat[];
   issueTypes: CategoryStat[];
   priorities: CategoryStat[];
   topLabels: CategoryStat[];
   persona: PersonaResult;
+  badges: UnlockedBadge[];
+  insights: DynamicInsights;
   tickets: TicketDigest[];
 }

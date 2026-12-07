@@ -38,6 +38,56 @@
   }
 }
 
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes reveal-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes grow-bar-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes grow-bar-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes eq-dance {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
 .slide-stage {
   view-transition-name: slide-stage;
 }
@@ -72,6 +122,39 @@ html:active-view-transition-type(backward)::view-transition-new(slide-stage) {
 .orb-motion {
   @media (prefers-reduced-motion: no-preference) {
     animation: float-orb 12s ease-in-out infinite;
+  }
+}
+
+.anim-reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: reveal-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.anim-pop {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: reveal-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.anim-bar-y {
+  transform-origin: bottom;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: grow-bar-y 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.anim-bar-x {
+  transform-origin: left;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: grow-bar-x 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: eq-dance 0.75s ease-in-out infinite;
   }
 }
 

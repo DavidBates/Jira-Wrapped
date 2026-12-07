@@ -4,6 +4,7 @@ import { LegalPage } from './components/LegalPage';
 import { OAuthSetupDialog } from './components/OAuthSetupDialog';
 import { WrappedDeck } from './components/WrappedDeck';
 import { DEMO_USER, generateDemoIssues } from './lib/demoData';
+import { audioEngine } from './lib/audioEngine';
 import {
   createTokenSession,
   fetchAllInvolvedIssues,
@@ -96,6 +97,7 @@ export function App() {
 
   const handleGenerateWrapped = async () => {
     if (!session.authenticated || !session.user) return;
+    void audioEngine.unlock();
     setAuthError(null);
     setErrorMessage(null);
 
@@ -143,6 +145,7 @@ export function App() {
   };
 
   const handleLaunchDemo = () => {
+    void audioEngine.unlock();
     setErrorMessage(null);
     const demoIssues = generateDemoIssues();
     const computed = computeWrappedStats({
