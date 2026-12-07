@@ -8,7 +8,6 @@ import {
   LogOut,
   Play,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import type { AppConfig, SessionState, TimeframeOption } from '../types/jira';
 
@@ -108,9 +107,11 @@ export function LandingScreen({
 
       <header className="relative z-10 mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-500 to-fuchsia-500 shadow-lg shadow-indigo-500/25">
-            <Sparkles className="h-5 w-5 text-white" aria-hidden="true" />
-          </div>
+          <img
+            src="/jw_logo.png"
+            alt=""
+            className="h-12 w-12 rounded-2xl object-cover shadow-lg shadow-indigo-500/25"
+          />
           <div>
             <span className="text-lg font-bold tracking-tight text-white">Jira Wrapped</span>
             <p className="text-xs text-slate-400">Ephemeral Year-in-Review</p>
@@ -490,16 +491,15 @@ export function LandingScreen({
             rel="noopener noreferrer"
             title="Made by a modern magician"
             aria-label="Made by a modern magician"
-            className="group relative flex flex-col items-center gap-1.5 text-slate-400 transition hover:text-white focus-visible:text-white"
+            className="group relative flex items-center justify-center text-slate-400 transition hover:text-white focus-visible:text-white"
           >
             <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg border border-white/15 bg-slate-900/95 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
               Made by a modern magician
             </span>
-            <span className="text-[11px] font-medium tracking-wide">Made by</span>
             <img
               src="/mm_logo.png"
               alt=""
-              className="h-12 w-auto rounded-lg object-contain transition-transform duration-200 group-hover:scale-105"
+              className="h-20 w-auto rounded-lg object-contain transition-transform duration-200 group-hover:scale-105"
             />
           </a>
 
