@@ -255,13 +255,16 @@ dialog::backdrop {
 .wrapped-landing .orb-motion { display: none; }
 .wrapped-landing h1 { font-size: clamp(48px, 7vw, 88px); line-height: .98; letter-spacing: -.065em; }
 .wrapped-landing h1 span { background: none; color: #f4fa49; }
-.wrapped-landing section { background: #27203f; border: 2px solid #b7a2ef; box-shadow: 8px 8px 0 #211738; backdrop-filter: none; }
+.wrapped-landing section { background: #fff3df; color: #272130; border: 3px solid #272130; box-shadow: 8px 8px 0 #211738; backdrop-filter: none; }
 .wrapped-landing main ul li { border-radius: 5px; border: 0; border-top: 2px solid #a98ade; background: transparent; }
 .wrapped-landing button { transition: transform .2s; }
 .wrapped-landing button:hover { transform: translateY(-2px); }
 .wrapped-landing button:has(.lucide-play) { background: #f4fa49; color: #211738; border-radius: 8px; box-shadow: 4px 4px 0 #211738; }
 .wrapped-landing button:has(.lucide-play) svg { color: inherit; }
-.landing-setup-dialog { margin: auto; width: min(94vw, 540px); max-height: 90dvh; padding: 0; border: 2px solid #b7a2ef; border-radius: 24px; background: #27203f; color: #fff3df; }
+.landing-setup-dialog { margin: auto; width: min(94vw, 540px); max-height: 90dvh; padding: 0; border: 3px solid #272130; border-radius: 24px; background: #fff3df; color: #272130; }
+.jira-connection-card .connection-primary { background: #5720ca; color: #fff3df; border: 2px solid #272130; box-shadow: 4px 4px 0 #272130; }
+.jira-connection-card :is(input, select) { accent-color: #5720ca; }
+.jira-connection-card :is(button, a, input, select):focus-visible { outline: 3px solid #5720ca; outline-offset: 3px; }
 .wrapped-landing .landing-setup-dialog section { border: 0; box-shadow: none; padding-top: 64px; }
 .setup-close { position: absolute; top: 16px; right: 16px; padding: 8px; border: 1px solid #b7a2ef; border-radius: 10px; }
 .landing-actions > span { flex-basis: 100%; }

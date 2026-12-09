@@ -123,12 +123,12 @@ export function LandingScreen({
   const connectionCard = (
           <section
             aria-label="Connect Jira Account"
-            className="rounded-3xl border border-white/15 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-xl sm:p-7"
+            className="jira-connection-card rounded-3xl border border-[#272130]/30 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-xl sm:p-7"
           >
             {activeError && (
               <div
                 role="alert"
-                className="mb-5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
+                className="mb-5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-[#92263a]"
               >
                 {activeError}
               </div>
@@ -136,13 +136,13 @@ export function LandingScreen({
 
             {loadingState?.active ? (
               <div className="py-6 text-center">
-                <p className="text-xs font-semibold tracking-widest text-sky-400 uppercase">
+                <p className="text-xs font-semibold tracking-widest text-[#5720ca] uppercase">
                   Fetching From Jira Cloud
                 </p>
-                <h2 className="mt-2 text-2xl font-bold text-white">
+                <h2 className="mt-2 text-2xl font-bold text-[#272130]">
                   {loadingState.loadedCount} tickets loaded
                 </h2>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-sm text-[#65596e]">
                   Scanning page {loadingState.page} in memory&hellip;
                 </p>
 
@@ -156,32 +156,32 @@ export function LandingScreen({
                 <button
                   type="button"
                   onClick={onCancelFetch}
-                  className="mt-6 rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                  className="mt-6 rounded-xl border border-[#272130]/30 px-4 py-2 text-xs font-medium text-[#51465b] transition hover:bg-[#b7a2ef]/40 hover:text-[#272130]"
                 >
                   Cancel
                 </button>
               </div>
             ) : session.authenticated && session.user ? (
               <div>
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-4">
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#272130] bg-[#e9f866] p-4">
                   <div className="flex min-w-0 items-center gap-3">
                     {session.user.avatarUrl ? (
                       <img
                         src={session.user.avatarUrl}
                         alt=""
-                        className="h-10 w-10 rounded-full border border-white/15 object-cover"
+                        className="h-10 w-10 rounded-full border border-[#272130]/30 object-cover"
                       />
                     ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-sm font-bold text-emerald-200">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#b7a2ef] text-sm font-bold text-[#5720ca]">
                         {session.user.displayName.slice(0, 2).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-[#5720ca]">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Connected ({session.mode === 'oauth' ? 'OAuth 2.0' : 'API Token'})
                       </p>
-                      <p className="truncate text-sm font-bold text-white">{session.user.displayName}</p>
+                      <p className="truncate text-sm font-bold text-[#272130]">{session.user.displayName}</p>
                     </div>
                   </div>
 
@@ -189,7 +189,7 @@ export function LandingScreen({
                     type="button"
                     onClick={onLogout}
                     title="Sign out and wipe session"
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#272130]/30 bg-[#fff3df] px-3 py-2 text-xs font-medium text-[#272130] transition hover:bg-[#b7a2ef]/40"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     Sign out
@@ -199,7 +199,7 @@ export function LandingScreen({
                 <div className="mt-5 space-y-4">
                   {session.sites && session.sites.length > 0 && (
                     <div>
-                      <label htmlFor="site-select" className="block text-xs font-semibold text-slate-300">
+                      <label htmlFor="site-select" className="block text-xs font-semibold text-[#51465b]">
                         Jira Cloud Site
                       </label>
                       <select
@@ -207,7 +207,7 @@ export function LandingScreen({
                         disabled={switchingSite || session.sites.length === 1}
                         value={session.selectedSiteId}
                         onChange={(e) => handleSiteChange(e.target.value)}
-                        className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none disabled:opacity-75"
+                        className="mt-1.5 w-full rounded-xl border border-[#272130]/30 bg-[#fff3df] px-3.5 py-2.5 text-sm text-[#272130] focus:border-[#5720ca] focus:outline-none disabled:opacity-75"
                       >
                         {session.sites.map((site) => (
                           <option key={site.id} value={site.id}>
@@ -219,7 +219,7 @@ export function LandingScreen({
                   )}
 
                   <div>
-                    <label htmlFor="timeframe-select" className="block text-xs font-semibold text-slate-300">
+                    <label htmlFor="timeframe-select" className="block text-xs font-semibold text-[#51465b]">
                       Time Window
                     </label>
                     <select
@@ -236,7 +236,7 @@ export function LandingScreen({
                         );
                         if (match) onChangeTimeframe(match);
                       }}
-                      className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#272130]/30 bg-[#fff3df] px-3.5 py-2.5 text-sm text-[#272130] focus:border-[#5720ca] focus:outline-none"
                     >
                       {timeframeOptions.map((opt) => {
                         const val = opt.kind === 'rolling_year' ? 'rolling_year' : `year_${opt.year}`;
@@ -249,20 +249,20 @@ export function LandingScreen({
                     </select>
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-slate-950/60 p-3">
+                  <div className="flex items-start gap-3 rounded-xl border border-[#272130]/25 bg-[#b7a2ef]/20 p-3">
                     <input
                       id="include-watched"
                       type="checkbox"
                       checked={includeWatched}
                       onChange={(e) => onChangeIncludeWatched(e.target.checked)}
                       aria-describedby="include-watched-hint"
-                      className="mt-0.5 h-4 w-4 rounded border-white/25 bg-slate-900 text-sky-400 focus:ring-sky-400"
+                      className="mt-0.5 h-4 w-4 rounded border-[#272130]/30 bg-slate-900 text-[#5720ca] focus:ring-sky-400"
                     />
                     <div className="text-xs">
-                      <label htmlFor="include-watched" className="font-semibold text-slate-200">
+                      <label htmlFor="include-watched" className="font-semibold text-[#272130]">
                         Include watched tickets
                       </label>
-                      <p id="include-watched-hint" className="mt-0.5 text-[11px] text-slate-400">
+                      <p id="include-watched-hint" className="mt-0.5 text-[11px] text-[#65596e]">
                         Uncheck for faster scans (assigned &amp; created only) if you&rsquo;re auto-watched on
                         high-volume boards.
                       </p>
@@ -273,7 +273,7 @@ export function LandingScreen({
                     type="button"
                     disabled={switchingSite}
                     onClick={onGenerateWrapped}
-                    className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 via-indigo-500 to-fuchsia-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-60"
+                    className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl connection-primary px-5 py-3.5 text-sm font-bold text-[#272130] shadow-lg shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-60"
                   >
                     Generate My Jira Wrapped
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -282,8 +282,8 @@ export function LandingScreen({
               </div>
             ) : (
               <div>
-                <h2 className="text-xl font-bold text-white">Connect Your Jira Account</h2>
-                <p className="mt-1 text-sm text-slate-400">
+                <h2 className="text-xl font-bold text-[#272130]">Connect Your Jira Account</h2>
+                <p className="mt-1 text-sm text-[#65596e]">
                   Read-only access. Your ticket data isn’t saved.
                 </p>
 
@@ -292,7 +292,7 @@ export function LandingScreen({
                   {config.oauthConfigured ? (
                     <a
                       href="/api/auth/login"
-                      className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#0052CC] px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-900/40 transition hover:bg-[#0747A6]"
+                      className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl connection-primary px-5 py-3.5 text-sm font-bold text-[#272130] shadow-lg shadow-blue-900/40 transition hover:brightness-110"
                     >
                       Sign in with Atlassian (OAuth 2.0)
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -301,12 +301,12 @@ export function LandingScreen({
                     <div className="rounded-2xl border border-sky-400/25 bg-sky-500/10 p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-sm font-semibold text-sky-200">
+                          <p className="text-sm font-semibold text-[#5720ca]">
                             Atlassian OAuth 2.0 ready to wire
                           </p>
-                          <p className="mt-1 text-xs text-slate-300">
-                            Add <code className="text-sky-300">ATLASSIAN_CLIENT_ID</code> &amp;{' '}
-                            <code className="text-sky-300">ATLASSIAN_CLIENT_SECRET</code> to{' '}
+                          <p className="mt-1 text-xs text-[#51465b]">
+                            Add <code className="text-[#5720ca]">ATLASSIAN_CLIENT_ID</code> &amp;{' '}
+                            <code className="text-[#5720ca]">ATLASSIAN_CLIENT_SECRET</code> to{' '}
                             <code>.env</code> to enable one-click Sign in with Atlassian.
                           </p>
                         </div>
@@ -323,7 +323,7 @@ export function LandingScreen({
                 </div>
 
                 {/* Divider */}
-                <div className="my-5 flex items-center gap-3 text-xs text-slate-500">
+                <div className="my-5 flex items-center gap-3 text-xs text-[#65596e]">
                   <div className="h-px flex-1 bg-white/10" />
                   <span>OR CONNECT IMMEDIATELY</span>
                   <div className="h-px flex-1 bg-white/10" />
@@ -335,16 +335,16 @@ export function LandingScreen({
                     type="button"
                     aria-expanded={showTokenForm}
                     onClick={() => setShowTokenForm((prev) => !prev)}
-                    className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+                    className="flex w-full items-center justify-between rounded-2xl border border-[#272130]/25 bg-[#b7a2ef]/20 px-4 py-3 text-left text-sm font-semibold text-[#272130] transition hover:bg-[#b7a2ef]/40"
                   >
                     <span className="inline-flex items-center gap-2">
-                      <KeyRound className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                      <KeyRound className="h-4 w-4 text-[#5720ca]" aria-hidden="true" />
                       Use Personal API Token (No OAuth app needed)
                     </span>
                     {showTokenForm ? (
-                      <ChevronUp className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                      <ChevronUp className="h-4 w-4 text-[#65596e]" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                      <ChevronDown className="h-4 w-4 text-[#65596e]" aria-hidden="true" />
                     )}
                   </button>
 
@@ -353,17 +353,17 @@ export function LandingScreen({
                       {tokenError && (
                         <div
                           role="alert"
-                          className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+                          className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-[#92263a]"
                         >
                           {tokenError}
                         </div>
                       )}
 
                       <div>
-                        <label htmlFor="jira-site-url" className="block text-xs font-semibold text-slate-300">
+                        <label htmlFor="jira-site-url" className="block text-xs font-semibold text-[#51465b]">
                           Jira Cloud Site
                         </label>
-                        <p id="jira-site-hint" className="mt-0.5 text-[11px] text-slate-400">
+                        <p id="jira-site-hint" className="mt-0.5 text-[11px] text-[#65596e]">
                           Your workspace domain (for example, your-company.atlassian.net).
                         </p>
                         <input
@@ -374,12 +374,12 @@ export function LandingScreen({
                           value={siteUrl}
                           onChange={(e) => setSiteUrl(e.target.value)}
                           placeholder="your-company.atlassian.net"
-                          className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                          className="mt-1.5 w-full rounded-xl border border-[#272130]/30 bg-[#fff3df] px-3.5 py-2.5 text-sm text-[#272130] placeholder:text-[#65596e] focus:border-[#5720ca] focus:outline-none"
                         />
                       </div>
 
                       <div>
-                        <label htmlFor="jira-email" className="block text-xs font-semibold text-slate-300">
+                        <label htmlFor="jira-email" className="block text-xs font-semibold text-[#51465b]">
                           Atlassian Email
                         </label>
                         <input
@@ -390,21 +390,21 @@ export function LandingScreen({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="you@company.com"
-                          className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                          className="mt-1.5 w-full rounded-xl border border-[#272130]/30 bg-[#fff3df] px-3.5 py-2.5 text-sm text-[#272130] placeholder:text-[#65596e] focus:border-[#5720ca] focus:outline-none"
                         />
                       </div>
 
                       <div>
-                        <label htmlFor="jira-api-token" className="block text-xs font-semibold text-slate-300">
+                        <label htmlFor="jira-api-token" className="block text-xs font-semibold text-[#51465b]">
                           Personal API Token
                         </label>
-                        <p id="jira-token-hint" className="mt-0.5 text-[11px] text-slate-400">
+                        <p id="jira-token-hint" className="mt-0.5 text-[11px] text-[#65596e]">
                           Held only in server RAM for this session.{' '}
                           <a
                             href="https://id.atlassian.com/manage-profile/security/api-tokens"
                             target="_blank"
                             rel="noreferrer"
-                            className="text-sky-400 underline underline-offset-2"
+                            className="text-[#5720ca] underline underline-offset-2"
                           >
                             Create a read-scoped token
                           </a>
@@ -418,14 +418,14 @@ export function LandingScreen({
                           value={apiToken}
                           onChange={(e) => setApiToken(e.target.value)}
                           placeholder="ATATT3x..."
-                          className="mt-1.5 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                          className="mt-1.5 w-full rounded-xl border border-[#272130]/30 bg-[#fff3df] px-3.5 py-2.5 text-sm text-[#272130] placeholder:text-[#65596e] focus:border-[#5720ca] focus:outline-none"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={submittingToken}
-                        className="w-full rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300 disabled:opacity-60"
+                        className="w-full rounded-xl bg-[#e9f866] px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-[#dce94f] disabled:opacity-60"
                       >
                         {submittingToken ? 'Verifying with Jira...' : 'Connect with API Token'}
                       </button>
