@@ -61,7 +61,7 @@ export function LegalPage({ kind, onBack }: LegalPageProps) {
                 The app requests only read-only Atlassian permissions (<code>read:jira-work</code>,{' '}
                 <code>read:jira-user</code>, and <code>read:me</code>). We only emit coarse, zero-PII funnel
                 events (page visit, demo start, authenticated start, completion, and PNG card download) via
-                Google Tag Manager—never emails, account IDs, Jira domains, or ticket data.
+                Google Tag Manager, never emails, account IDs, Jira domains, or ticket data.
               </p>
             </section>
           </article>

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
 import { audioEngine } from '../lib/audioEngine';
 import type { BanterCard } from '../lib/banterBuilder';
 
@@ -90,7 +89,7 @@ export function TypewriterBanter({
   };
 
   return (
-    <div className="flex min-h-[20rem] flex-col justify-between gap-8 py-4">
+    <div className="banter-content flex flex-col justify-between gap-8 py-4">
       <div onClick={handleSurfaceClick} className="cursor-pointer select-none">
         <p className="anim-reveal text-xs font-bold tracking-[0.2em] text-sky-300 uppercase">
           {card.kicker}
@@ -98,38 +97,25 @@ export function TypewriterBanter({
 
         <div className="mt-6 space-y-4">
           <h1 className="text-3xl font-black tracking-tight text-white sm:text-5xl sm:leading-[1.12]">
-            {typedFirst}
-            {typingFirstLine && <span className="typing-cursor" aria-hidden="true" />}
+            <span className="banter-reserved" aria-hidden="true">{fullFirst}</span>
+            <span className="banter-typed">{typedFirst}
+            {typingFirstLine && <span className="typing-cursor" aria-hidden="true" />}</span>
           </h1>
 
-          {(typedSecond.length > 0 || typingSecondLine || done) && (
+          {(
             <p className="text-xl font-semibold text-slate-300 sm:text-3xl sm:leading-snug">
-              {typedSecond}
+              <span className="banter-reserved" aria-hidden="true">{fullSecond}</span>
+              <span className="banter-typed">{typedSecond}
               {typingSecondLine && <span className="typing-cursor" aria-hidden="true" />}
-              {done && <span className="typing-cursor opacity-60" aria-hidden="true" />}
+              {done && <span className="typing-cursor opacity-60" aria-hidden="true" />}</span>
             </p>
           )}
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4 pt-2">
-        <span className="text-xs text-slate-400">
-          {done
-            ? autoPlay
-              ? 'Revealing stat...'
-              : 'Click Next to reveal'
-            : 'Click text to finish typing'}
-        </span>
-
-        <button
-          type="button"
-          onClick={onContinue}
-          className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20"
-        >
-          {card.ctaLabel}
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
+      <p className="min-h-4 text-xs text-slate-400" aria-live="polite">
+        {done ? (autoPlay ? 'Revealing stat...' : '') : 'Click text to finish typing'}
+      </p>
     </div>
   );
 }
