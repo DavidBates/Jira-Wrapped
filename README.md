@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/ticket_ad.png" alt="Jira Wrapped — Your Jira year in review" width="900" />
+  <img src="public/ticket_ad.png" alt="Jira Wrapped: Your year deserves a demo." width="900" />
 </p>
 
 <h1 align="center">Jira Wrapped</h1>
