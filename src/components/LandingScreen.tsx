@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -8,6 +8,7 @@ import {
   LogOut,
   Play,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import type { AppConfig, SessionState, TimeframeOption } from '../types/jira';
 
@@ -70,6 +71,28 @@ export function LandingScreen({
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [switchingSite, setSwitchingSite] = useState(false);
 
+  const [compactSetup, setCompactSetup] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
+  const [setupOpen, setSetupOpen] = useState(Boolean(session.authenticated || authError));
+  const setupDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1023px)');
+    const update = () => setCompactSetup(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    if (authError || errorMessage || session.authenticated || loadingState?.active) setSetupOpen(true);
+  }, [authError, errorMessage, session.authenticated, loadingState?.active]);
+
+  useEffect(() => {
+    const dialog = setupDialogRef.current;
+    if (!dialog) return;
+    if (compactSetup && setupOpen && !dialog.open) dialog.showModal();
+    else if (dialog.open && !setupOpen) dialog.close();
+  }, [compactSetup, setupOpen]);
+
   const handleTokenSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setTokenError(null);
@@ -97,96 +120,7 @@ export function LandingScreen({
     errorMessage ||
     (authError ? AUTH_ERROR_LABELS[authError] || `Authentication error: ${authError}` : null);
 
-  return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-50">
-      {/* Decorative ambient glows */}
-      <div
-        aria-hidden="true"
-        className="orb-motion pointer-events-none fixed -top-36 -left-36 h-[32rem] w-[32rem] rounded-full bg-fuchsia-600/20 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="orb-motion pointer-events-none fixed -right-32 -bottom-40 h-[34rem] w-[34rem] rounded-full bg-sky-500/20 blur-3xl"
-      />
-
-      <header className="relative z-10 mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
-        <div className="flex items-center gap-3">
-          <img
-            src="/jw_logo.png"
-            alt=""
-            className="h-12 w-12 rounded-2xl object-cover shadow-lg shadow-indigo-500/25"
-          />
-          <div>
-            <span className="text-lg font-bold tracking-tight text-white">Jira Wrapped</span>
-            <p className="text-xs text-slate-400">Ephemeral Year-in-Review</p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenOAuthGuide}
-          className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10"
-        >
-          OAuth Setup Guide
-        </button>
-      </header>
-
-      <main className="relative z-10 mx-auto max-w-5xl px-6 pt-6 pb-20">
-        <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-          {/* Left Hero */}
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              Zero ticket data stored &bull; Processed strictly in memory
-            </div>
-
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-6xl sm:leading-[1.05]">
-              Your year in{' '}
-              <span className="bg-gradient-to-r from-sky-400 via-fuchsia-400 to-amber-300 bg-clip-text text-transparent">
-                Jira
-              </span>
-              , wrapped.
-            </h1>
-
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Connect your Atlassian account to uncover every ticket you touched over the past year—how many you
-              closed, your longest open slow-burn, most commented threads, peak shipping month, and Jira persona.
-            </p>
-
-            {/* Preview Highlights */}
-            <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-              {[
-                ['Tickets Closed & Velocity', 'Close rate, median turnaround, fastest fix'],
-                ['Longest Ticket Open', 'Spotlight on your oldest survivor on the board'],
-                ['Most Commented Thread', 'Discussion magnets & top collaborators'],
-                ['Shareable Summary Card', 'Export a PNG bento card or browse all tickets'],
-              ].map(([title, desc]) => (
-                <li
-                  key={title}
-                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm"
-                >
-                  <p className="text-sm font-semibold text-white">{title}</p>
-                  <p className="mt-1 text-xs text-slate-400">{desc}</p>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={onLaunchDemo}
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
-              >
-                <Play className="h-4 w-4 text-fuchsia-300" aria-hidden="true" />
-                Launch Interactive Demo
-              </button>
-              <span className="text-xs text-slate-400">
-                Explore all 9 slides immediately with sample data
-              </span>
-            </div>
-          </div>
-
-          {/* Right Auth / Generator Card */}
+  const connectionCard = (
           <section
             aria-label="Connect Jira Account"
             className="rounded-3xl border border-white/15 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-xl sm:p-7"
@@ -350,8 +284,7 @@ export function LandingScreen({
               <div>
                 <h2 className="text-xl font-bold text-white">Connect Your Jira Account</h2>
                 <p className="mt-1 text-sm text-slate-400">
-                  Read-only access. Your session stays in an ephemeral{' '}
-                  <code className="text-xs text-slate-300">HttpOnly</code> cookie and nothing is persisted.
+                  Read-only access. Your ticket data isn’t saved.
                 </p>
 
                 {/* Primary OAuth CTA */}
@@ -502,6 +435,112 @@ export function LandingScreen({
               </div>
             )}
           </section>
+  );
+
+  return (
+    <div className="wrapped-landing relative min-h-screen overflow-hidden bg-slate-950 text-slate-50">
+      {/* Decorative ambient glows */}
+      <div
+        aria-hidden="true"
+        className="orb-motion pointer-events-none fixed -top-36 -left-36 h-[32rem] w-[32rem] rounded-full bg-fuchsia-600/20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="orb-motion pointer-events-none fixed -right-32 -bottom-40 h-[34rem] w-[34rem] rounded-full bg-sky-500/20 blur-3xl"
+      />
+
+      <header className="relative z-10 mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
+        <div className="flex items-center gap-3">
+          <img
+            src="/jw_logo.png"
+            alt=""
+            className="h-12 w-12 rounded-2xl object-cover shadow-lg shadow-indigo-500/25"
+          />
+          <div>
+            <span className="text-lg font-bold tracking-tight text-white">Jira Wrapped</span>
+            <p className="text-xs text-slate-400">Big ticket energy.</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenOAuthGuide}
+          className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+        >
+          OAuth Setup Guide
+        </button>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-5xl px-6 pt-6 pb-20">
+        <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+          {/* Left Hero */}
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Zero ticket data stored &bull; Processed strictly in memory
+            </div>
+
+            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-6xl sm:leading-[1.05]">
+              Your year deserves{' '}
+              <span className="bg-gradient-to-r from-sky-400 via-fuchsia-400 to-amber-300 bg-clip-text text-transparent">
+                a demo
+              </span>
+              .
+            </h1>
+
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              Connect your Atlassian account to uncover every ticket you touched over the past year: how many you
+              closed, your longest open slow-burn, most commented threads, peak shipping month, and Jira persona.
+            </p>
+
+            <div className="landing-actions mt-8 flex flex-wrap items-center gap-3">
+              {compactSetup && <button type="button" className="connect-jira-primary" onClick={() => setSetupOpen(true)} aria-haspopup="dialog">
+                {session.authenticated ? 'Your Jira setup' : 'Connect Jira'}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>}
+              <button
+                type="button"
+                onClick={onLaunchDemo}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
+              >
+                <Play className="h-4 w-4 text-fuchsia-300" aria-hidden="true" />
+                Play the demo
+              </button>
+              <span className="text-xs text-slate-400">
+                9 chapters. A soundtrack. A gentle roast.
+              </span>
+            </div>
+
+            {/* Preview Highlights */}
+            <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+              {[
+                ['Tickets Closed & Velocity', 'Close rate, median turnaround, fastest fix'],
+                ['Longest Ticket Open', 'Spotlight on your oldest survivor on the board'],
+                ['Most Commented Thread', 'Discussion magnets & top collaborators'],
+                ['Shareable Summary Card', 'Export a PNG bento card or browse all tickets'],
+              ].map(([title, desc]) => (
+                <li
+                  key={title}
+                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm"
+                >
+                  <p className="text-sm font-semibold text-white">{title}</p>
+                  <p className="mt-1 text-xs text-slate-400">{desc}</p>
+                </li>
+              ))}
+            </ul>
+
+
+          </div>
+
+          {/* Right Auth / Generator Card */}
+          {compactSetup ? (
+            <dialog ref={setupDialogRef} className="landing-setup-dialog" aria-label="Jira account setup" onClose={() => setSetupOpen(false)}>
+              <button type="button" className="setup-close" aria-label="Close Jira setup" onClick={() => setSetupOpen(false)}>
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+              {connectionCard}
+            </dialog>
+          ) : connectionCard}
         </div>
       </main>
 

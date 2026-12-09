@@ -68,7 +68,7 @@ export function buildBanterCards(stats: WrappedStats): BanterCard[] {
         : {
             kicker: 'NEXT UP: CLOSURE VELOCITY',
             lines: [
-              `Every ticket has a beginning—and plenty of yours met "Done".`,
+              `Every ticket has a beginning, and plenty of yours met "Done".`,
               `Let's check your turnaround speed.`,
             ],
             ctaLabel: 'Show close rate',
@@ -99,7 +99,7 @@ export function buildBanterCards(stats: WrappedStats): BanterCard[] {
           ? {
               kicker: 'BOARD CLEARED',
               lines: [
-                `Wait—zero open tickets? You actually cleared the board.`,
+                `Wait, zero open tickets? You actually cleared the board.`,
                 `Still, one ticket took the scenic route before closing...`,
               ],
               ctaLabel: 'See the marathon',
@@ -122,16 +122,16 @@ export function buildBanterCards(stats: WrappedStats): BanterCard[] {
             `Some tickets are two-line fixes.`,
             `And then there was ${stats.mostCommented.key}, which turned into a full podcast episode.`,
           ],
-          ctaLabel: 'Open the thread',
+          ctaLabel: "Let's double click on that",
         }
       : stats.mostCommented
         ? {
             kicker: 'ASYNC CONVERSATIONS',
             lines: [
               `${stats.totalComments} comments flew back and forth across your tickets.`,
-              `Let's see which thread sparked the biggest debate—and who jumped in with you.`,
+              `Let's see which thread sparked the biggest debate, and who jumped in with you.`,
             ],
-            ctaLabel: 'See top thread',
+          ctaLabel: "Let's double click on that",
           }
         : {
             kicker: 'RADIO SILENCE',
@@ -188,7 +188,7 @@ export function buildBanterCards(stats: WrappedStats): BanterCard[] {
           kicker: 'TROPHY CASE',
           lines: [
             `Remember ${stats.peakDay.dateLabel}?`,
-            `Something clicked—and ${stats.peakDay.count} tickets moved in a single day.`,
+            `Something clicked, and ${stats.peakDay.count} tickets moved in a single day.`,
           ],
           ctaLabel: 'Unlock badges',
         }

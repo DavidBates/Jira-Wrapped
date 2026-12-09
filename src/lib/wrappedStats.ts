@@ -111,7 +111,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Ghost of Jira Past',
       emoji: '👻',
       tagline: 'Inbox zero, board zero.',
-      description: 'No tickets matched this window—either a very peaceful year or another site awaits.',
+      description: 'No tickets matched this window, either a very peaceful year or another site awaits.',
       accentGradient: 'from-slate-400 to-zinc-500',
       archetype: 'Explorer',
     };
@@ -126,7 +126,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Blitz Closer',
       emoji: '⚡',
       tagline: 'Blink and it is already in Done.',
-      description: `An ${completionRate}% close rate at a ${medianDaysToClose}-day median turnaround—your tickets barely touched the sprint board.`,
+      description: `An ${completionRate}% close rate at a ${medianDaysToClose}-day median turnaround, your tickets barely touched the sprint board.`,
       accentGradient: 'from-emerald-300 via-teal-400 to-cyan-400',
       archetype: 'Closer',
     };
@@ -138,7 +138,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Incident Commander',
       emoji: '🚨',
       tagline: 'First into the fire, calm under pressure.',
-      description: `${Math.round(urgentRatio * 100)}% of your tickets were High/Highest priority—when things got hot, your name was on the call.`,
+      description: `${Math.round(urgentRatio * 100)}% of your tickets were High/Highest priority, when things got hot, your name was on the call.`,
       accentGradient: 'from-rose-400 via-red-500 to-amber-400',
       archetype: 'Closer',
     };
@@ -174,7 +174,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Scope Sculptor',
       emoji: '🏛️',
       tagline: 'Big arcs, clean specs, clear milestones.',
-      description: `Over half your year revolved around Stories and Epics—shaping features from rough idea to shipped reality.`,
+      description: `Over half your year revolved around Stories and Epics, shaping features from rough idea to shipped reality.`,
       accentGradient: 'from-indigo-400 via-purple-400 to-pink-400',
       archetype: 'Triage',
     };
@@ -198,7 +198,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Squad Connector',
       emoji: '🤝',
       tagline: 'Every thread had your team in sync.',
-      description: `You collaborated alongside ${collaboratorCount} teammates across the board—bridging reviewers, reporters, and builders.`,
+      description: `You collaborated alongside ${collaboratorCount} teammates across the board, bridging reviewers, reporters, and builders.`,
       accentGradient: 'from-fuchsia-400 via-pink-400 to-rose-400',
       archetype: 'Connector',
     };
@@ -210,7 +210,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Silent Assassin',
       emoji: '🥷',
       tagline: 'Zero drama. Maximum throughput.',
-      description: `${closedTickets} tickets closed with minimal comment noise—you read the spec, shipped the fix, and moved on.`,
+      description: `${closedTickets} tickets closed with minimal comment noise, you read the spec, shipped the fix, and moved on.`,
       accentGradient: 'from-slate-200 via-sky-300 to-emerald-300',
       archetype: 'Closer',
     };
@@ -246,7 +246,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Backlog Titan',
       emoji: '🏋️',
       tagline: 'Carrying entire sprints on your shoulders.',
-      description: `${totalTickets} tickets touched in a single window—your Jira tab definitely earned permanent pinned status.`,
+      description: `${totalTickets} tickets touched in a single window, your Jira tab definitely earned permanent pinned status.`,
       accentGradient: 'from-amber-300 via-orange-400 to-rose-400',
       archetype: 'Builder',
     };
@@ -258,7 +258,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Twilight Shipper',
       emoji: '🌙',
       tagline: 'When the Slack pings quiet down, the tickets close.',
-      description: `Your biggest wave of Jira activity landed late afternoon into the evening—peak deep-focus energy.`,
+      description: `Your biggest wave of Jira activity landed late afternoon into the evening, peak deep-focus energy.`,
       accentGradient: 'from-indigo-400 via-violet-400 to-fuchsia-400',
       archetype: 'Builder',
     };
@@ -270,7 +270,7 @@ function computePersona(sig: PersonaSignals): PersonaResult {
       title: 'The Dawn Patrol Shipper',
       emoji: '🌅',
       tagline: 'Clearing the board before standup.',
-      description: `Most of your updates fired before 11:00 AM—bringing morning coffee and Done statuses to every sprint.`,
+      description: `Most of your updates fired before 11:00 AM, bringing morning coffee and Done statuses to every sprint.`,
       accentGradient: 'from-amber-300 via-yellow-300 to-sky-400',
       archetype: 'Closer',
     };
@@ -453,13 +453,13 @@ function buildInsights(params: {
   if (longestOpen) {
     slowBurnNote =
       longestOpen.ageDays >= 180
-        ? `A true multi-quarter legend—${longestOpen.key} has been alive for ${longestOpen.ageDays} days and counting.`
+        ? `A true multi-quarter legend, ${longestOpen.key} has been alive for ${longestOpen.ageDays} days and counting.`
         : `Your oldest open ticket on the board right now (${longestOpen.ageDays} days old).`;
   } else if (slowBurn) {
     slowBurnNote = `Inbox zero achieved! Even your longest-running ticket (${slowBurn.key}) eventually bowed out after ${slowBurn.ageDays} days.`;
   }
 
-  let commentNote = `None of your tickets in this window accumulated comments—clean execution, zero bikeshedding.`;
+  let commentNote = `None of your tickets in this window accumulated comments, clean execution, zero bikeshedding.`;
   if (mostCommented) {
     commentNote =
       mostCommented.commentCount >= 20
@@ -468,7 +468,7 @@ function buildInsights(params: {
   }
 
   const rhythmNote = peakMonth
-    ? `${peakMonth.fullLabel} led your calendar with ${peakMonth.touched} updates and ${peakMonth.closed} closures—and ${busiestWeekday}s were your power day.`
+    ? `${peakMonth.fullLabel} led your calendar with ${peakMonth.touched} updates and ${peakMonth.closed} closures, and ${busiestWeekday}s were your power day.`
     : `${busiestWeekday}s stood out as your most active day of the week.`;
 
   const topProj = projects[0];
